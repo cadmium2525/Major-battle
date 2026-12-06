@@ -14,6 +14,15 @@
   const Q_RANK = { miss: 0, body: 1, shield: 1, armor: 1, tip: 2, just: 3, perfect: 4 };
   const Q_MULT = { body: 0.4, tip: 1, just: 2, perfect: 3, shield: 0, armor: 0 };
   const Q_KB = { body: 60, tip: 150, just: 230, perfect: 330 };
+  const HOOK_OK = { body: 1, tip: 1, just: 1, perfect: 1, shield: 1, armor: 1 };
+  const HOOK_WIN = 0.6;
+  // 無限道場で 5 ウェーブごとに変わる地形
+  const ENDLESS_ENV = {
+    wind: { env: { wind: { max: 8, period: 5 } }, msg: '地形：強風！ 風の数字のぶん、長さを直そう。' },
+    ceiling: { env: { ceiling: 130 }, msg: '地形：低い天井！ 長いメジャーは振りかぶれない。フックを使え！' },
+    float: { env: { float: { amp: 6, freq: 0.8 } }, msg: '地形：無重力！ 先端のズレが0に近い瞬間に振れ！' },
+    slope: { env: { slope: { x0: 90, deg: 20 } }, msg: '地形：スロープ！ 坂の上は床の目盛りより少し短く。' },
+  };
   let uid = 1;
 
   class Battle {
@@ -22,15 +31,24 @@
       this.mode = cfg.mode;
       this.stage = cfg.stage || null;
       this.tapeId = cfg.tapeId;
-      this.tape = D.TAPES[cfg.tapeId];
+      const sv = MB.Save.data;
+      // 強化と刻印（今日の測定・デモは公平ルールで無効）
+      this.tape = D.tapeStats(cfg.tapeId, cfg.noUpg ? null : sv, this.mode);
+      this.perk = {};
+      if (this.mode !== 'daily' && this.mode !== 'demo') {
+        for (const k of cfg.perks || sv.perkEq || []) if (D.PERKS[k] && (cfg.perks || sv.perks[k])) this.perk[k] = true;
+      }
+      this.ptol = this.perk.seimitsu ? 2.2 : PERFECT_TOL;
+      this.jgWin = this.perk.kamae ? 0.28 : JG_WIN;
       this.skin = D.SKINS[cfg.skinId] || D.SKINS.classic;
       this.mods = cfg.mods || {};
       this.rng = cfg.seed != null ? U.mulberry32(cfg.seed) : Math.random;
       this.world = cfg.world != null ? cfg.world : this.stage ? this.stage.world : 3;
+      this.bg = cfg.bg || (this.stage ? D.WORLDS[this.stage.world].bg : this.mode === 'demo' ? 'workshop' : 'dojo');
       this.bot = !!cfg.bot;
       this.t = 0;
       this.realT = 0;
-      const hp = Math.round(this.tape.hp * (this.mods.glass ? 0.5 : 1));
+      const hp = Math.round(this.tape.hp * (this.mods.glass ? 0.5 : 1)) + (this.perk.ganjo ? 20 : 0);
       this.p = { hp, maxHp: hp, state: 'idle', L: Math.min(60, this.tape.maxLen), guard: false, guardAt: -9, stun: 0, hurtT: 0, swing: null, recT: 0, recMax: 0.1, jgT: 0, winT: 0 };
       this.Lf = this.p.L;
       this.adjusting = false;
@@ -50,7 +68,7 @@
       this.waveT = 0;
       this.waveGap = -1;
       this.waves = this.buildWaves();
-      this.stats = { swings: 0, perfect: 0, just: 0, tip: 0, body: 0, miss: 0, blocked: 0, buckle: 0, errs: [], maxCombo: 0, dmgTaken: 0, jg: 0, reflect: 0, kills: 0, maxL: 0, minL: 999, perfectLong: false, perfectShort: false, timeline: [] };
+      this.stats = { swings: 0, perfect: 0, just: 0, tip: 0, body: 0, miss: 0, blocked: 0, buckle: 0, errs: [], maxCombo: 0, dmgTaken: 0, jg: 0, reflect: 0, kills: 0, hook: 0, zone: 0, maxL: 0, minL: 999, perfectLong: false, perfectShort: false, timeline: [] };
       this.score = 0;
       this.ended = false;
       this.result = null;
@@ -66,7 +84,58 @@
       this.bufferedSwing = false;
       this.scramble = null;
       this.listeners = {};
+      // フック・ゾーン・地形
+      this.hookable = null;
+      this.pullFx = null;
+      this.riseT = 0;
+      this.zone = 0;
+      this.zoneCap = 12;
+      this.pstreak = 0;
+      this.zeroOff = 0;
+      this.zeroT = 0;
+      const env = { ...((this.stage && this.stage.env) || {}), ...(cfg.env || {}) };
+      for (const k of Object.keys(this.mods)) if (D.MODS[k] && D.MODS[k].env) Object.assign(env, D.MODS[k].env);
+      this.setEnv(env);
       this.nextWave();
+    }
+
+    // ---------- 地形（天井・風・坂・無重力） ----------
+    setEnv(env) {
+      this.env = env || {};
+      const w = this.env.wind;
+      this.wind = w ? { v: this.windPick(w.max), next: this.windPick(w.max), t: w.period, max: w.max, period: w.period } : null;
+    }
+    windPick(max) {
+      let v = 0;
+      for (let i = 0; i < 6; i++) { v = Math.round((this.rng() * 2 - 1) * max); if (Math.abs(v) >= 2) break; }
+      return v;
+    }
+    floatOff(t = this.t) {
+      const f = this.env.float;
+      return f ? f.amp * Math.sin(t * f.freq * Math.PI * 2) : 0;
+    }
+    // 振った瞬間に先端がずれる量（風＋無重力）
+    envOff() { return (this.wind ? this.wind.v : 0) + this.floatOff(); }
+    // 天井より長いと、その角度からしか振れない
+    ceilAng(L) {
+      const c = this.env.ceiling;
+      return c && L > c ? (Math.asin(c / L) * 180) / Math.PI : 90;
+    }
+    gnd(x) {
+      const s = this.env.slope;
+      return s && x > s.x0 ? (x - s.x0) * Math.tan((s.deg * Math.PI) / 180) : 0;
+    }
+    radAt(x) { return this.env.slope ? Math.hypot(x, this.gnd(x)) : x; }
+    // 長さ L の先端が床（坂）に着く x
+    landX(L) {
+      if (!this.env.slope || L <= this.env.slope.x0) return L;
+      let lo = this.env.slope.x0, hi = L;
+      for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (this.radAt(m) < L) lo = m; else hi = m; }
+      return (lo + hi) / 2;
+    }
+    landAng(L) {
+      const x = this.landX(L);
+      return (Math.atan2(this.gnd(x), x) * 180) / Math.PI;
     }
 
     on(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
@@ -88,8 +157,8 @@
     }
     genWave(n, r = Math.random) {
       if (this.mode !== 'daily' && n % 5 === 0) {
-        const bosses = ['kingbox', 'nogisu', 'genki'];
-        const b = bosses[Math.floor(n / 5 - 1) % 3];
+        const bosses = ['kingbox', 'nogisu', 'genki', 'zeroking'];
+        const b = bosses[Math.floor(n / 5 - 1) % 4];
         return { list: [[b, 0, { hpMul: 0.55 + n * 0.03 }], ['slime', 4], ['hopper', 8]] };
       }
       const pool = [['slime', 1], ['hopper', 1.2]];
@@ -97,6 +166,7 @@
       if (n >= 3) pool.push(['knight', 2], ['fly', 1.5]);
       if (n >= 4) pool.push(['hound', 2], ['thrower', 2]);
       if (n >= 6) pool.push(['ninja', 3], ['turtle', 2.5], ['bomb', 1.5]);
+      if (n >= 7) pool.push(['ukisura', 2], ['drone', 2.5]);
       if (n >= 8) pool.push(['healer', 2.5], ['spring', 2], ['splitter', 2.5]);
       let budget = 3 + n * 1.6;
       const list = [];
@@ -121,6 +191,13 @@
         if (this.waveIdx > 0 && this.mode === 'endless') {
           this.p.hp = Math.min(this.p.maxHp, this.p.hp + 8);
           this.addScore(300 * this.waveIdx);
+          const n = this.waveIdx + 1;
+          if (n % 5 === 0) this.setEnv({});
+          else if (n > 5 && n % 5 === 1) {
+            const k = U.pick(Object.keys(ENDLESS_ENV), this.rng);
+            this.setEnv(ENDLESS_ENV[k].env);
+            this.envMsg = ENDLESS_ENV[k].msg;
+          }
         }
       }
       this.queue = wave.list.map(([id, at, o]) => ({ id, at, o: o || {} }));
@@ -132,13 +209,15 @@
         if (isBoss) {
           this.fx.banner = { text: 'BOSS', sub: D.ENEMIES[wave.list.find(([id]) => D.ENEMIES[id].boss)[0]].name, t: 0, life: 2.4, boss: true };
           this.sfx('bossWarn');
-          this.emit('boss');
+          this.emit('boss', wave.list.find(([id]) => D.ENEMIES[id].boss)[0]);
         } else {
           this.fx.banner = { text: `WAVE ${this.waveIdx + 1}${total ? ' / ' + total : ''}`, t: 0, life: 1.6 };
           this.sfx('wave');
         }
       }
       if (wave.msg) this.say(wave.msg, 6.5);
+      else if (this.envMsg) this.say(this.envMsg, 4);
+      this.envMsg = null;
     }
     say(text, life = 4) {
       this.coach = { text, t: 0, life };
@@ -183,10 +262,11 @@
 
     // ---------- 入力 ----------
     canAdjust() {
-      return !this.ended && !this.paused && (this.p.state === 'idle' || this.p.state === 'recover') && !this.sp;
+      return !this.ended && !this.paused && (this.p.state === 'idle' || this.p.state === 'recover') && !this.sp && !this.pullFx;
     }
     adjust(dcm) {
       if (!this.canAdjust()) return;
+      if (this.hookable) this.dropHook();
       const prev = this.p.L;
       this.Lf = U.clamp(this.Lf + dcm, MIN_L, this.tape.maxLen);
       const now = Math.round(this.Lf);
@@ -207,14 +287,15 @@
     swing() {
       if (this.ended || this.paused || this.sp) return;
       const st = this.p.state;
-      if (st === 'idle' && !this.p.guard) this.startSwing();
+      if (this.pullFx) this.bufferedSwing = true;
+      else if (st === 'idle' && !this.p.guard) this.startSwing();
       else if (st === 'recover' || st === 'swing') this.bufferedSwing = true;
     }
     guard(on) {
       if (this.ended) return;
       if (on && !this.p.guard) this.p.guardAt = this.t;
       this.p.guard = on;
-      if (on) this.bufferedSwing = false;
+      if (on) { this.bufferedSwing = false; if (this.hookable) this.dropHook(); }
     }
     special() {
       if (this.ended || this.paused || this.gauge < 100 || this.sp) return false;
@@ -225,6 +306,8 @@
       p.state = 'idle';
       p.swing = null;
       this.bufferedSwing = false;
+      this.hookable = null;
+      this.pullFx = null;
       this.sfx('special');
       this.vib(30);
       this.emit('special');
@@ -275,11 +358,58 @@
       for (const e of this.alive()) {
         const g = this.geo(e);
         const ws = this.activeWeak(e);
-        const wc = ws.length ? g.base + ws[0].ox : g.c;
+        const wc = ws.length ? this.wcOf(e, g, ws[0].ox) : g.c;
         if (wc > this.tape.maxLen && !any) continue;
         if (!best || g.r0 < best.r0) best = { e, wc, r0: g.r0 };
       }
       return best;
+    }
+
+    // ---------- フック（当てた直後に下へ払うと引き寄せる） ----------
+    dropHook() {
+      this.hookable = null;
+      if (this.p.state !== 'swing') this.riseT = 0.14;
+    }
+    pull() {
+      const h = this.hookable;
+      if (!h || this.ended || this.paused || this.sp) return false;
+      const e = h.e;
+      this.hookable = null;
+      if (e.dead) { this.riseT = 0.14; return false; }
+      const boss = !!e.def.boss;
+      const front = e.x - e.w / 2;
+      const res = e.def.kbRes || 0;
+      let amt = U.clamp((front - 12) * 0.65, 0, 110) * (1 - res * 0.7) * (this.perk.tsuri ? 1.5 : 1);
+      amt = Math.round(U.clamp(amt, 0, Math.max(0, front - 10)));
+      e.pull = { from: e.x, to: e.x - amt, t: 0, T: 0.2 };
+      e.kbv = 0;
+      e.hookCd = 2.5;
+      e.stun = Math.max(e.stun, (boss ? 0.4 : 0.9) + (this.perk.tsuri ? 0.5 : 0));
+      if (e.state === 'windup' || e.state === 'fuse' || e.state === 'jawOpen' || e.state === 'aim' || e.state === 'aimShot') { e.state = 'walk'; e.st = 0; e.jawWeak = null; e.jaw = 0; }
+      let sub = amt > 0 ? `${amt}cm 引き寄せ` : '気絶';
+      if (e.def.shield && e.shieldHp > 0) {
+        e.shieldHp = 0;
+        sub = '盾はがし！';
+        this.sfx('shieldBreak');
+        for (let i = 0; i < 10; i++) this.addPart({ kind: 'chip', x: e.x - e.w / 2, y: e.y + e.h * 0.5, vx: U.rnd(-160, -20), vy: U.rnd(40, 180), life: 0.8, color: '#C9A46A', size: 5 });
+      }
+      if (e.def.beh === 'maai') { e.stun = Math.max(e.stun, 1.4); e.targetX = null; e.timer = e.def.react; sub = '引きずり出し！'; }
+      if (e.def.beh === 'thrower') e.hold = 0;
+      if (e.def.beh === 'spring') e.anchor -= amt;
+      if (e.def.beh === 'drone') e.hold = Math.max(70, (e.hold || 120) - amt);
+      if (e.def.beh === 'nogisu') { e.targetX = null; e.timer = e.def.react; }
+      this.pullFx = { t: 0, T: 0.2, L0: h.L, L1: h.L - amt, ang: h.ang };
+      this.setLength(U.clamp(this.Lf - amt, MIN_L, this.tape.maxLen));
+      this.stats.hook++;
+      this.addScore(150);
+      this.addGauge(8);
+      this.sfx('pull');
+      this.vib(20);
+      this.hitstop(0.05);
+      this.shake(5);
+      this.addPop(e.x, e.y + e.h + 18, 'フック！', 'q-just', sub);
+      this.emit('pull');
+      return true;
     }
 
     // ---------- 振り ----------
@@ -290,7 +420,7 @@
         const tgt = this.autoTarget();
         if (tgt) {
           const T0 = this.swingTime(tgt.wc);
-          L = U.clamp(Math.round(tgt.wc + tgt.e.vx * T0), MIN_L, this.tape.maxLen);
+          L = U.clamp(Math.round(tgt.wc + tgt.e.vx * T0 - this.envOff()), MIN_L, this.tape.maxLen);
           this.setLength(L);
           this.lockon--;
           this.addPart({ kind: 'ring', x: L, y: 0, life: 0.4, color: '#38E1FF', size: 14 });
@@ -306,10 +436,20 @@
         else whip = 1 + Math.min(1, ex / 25) * 0.8;
       }
       const jitter = this.tape.whip && !o.auto ? (this.rng() * 2 - 1) * this.tape.whip : 0;
-      const T = o.T || this.swingTime(L);
-      p.swing = { L, Leff: Math.max(MIN_L, L + jitter), T, t: 0, ang: 90, prevAng: 90, buckle, buckled: false, whip, results: [], hitIds: new Set(), auto: !!o.auto, fold: 0 };
+      const off = o.auto ? 0 : this.envOff();
+      const Leff = Math.max(MIN_L, L + jitter + off);
+      // 天井：天井より長いと途中の角度から振る（速いが弱い）
+      const a0 = o.auto ? 90 : this.ceilAng(Leff);
+      const aEnd = this.landAng(Leff);
+      let T = o.T || this.swingTime(L);
+      if (a0 < 90) T *= Math.max(0.35, Math.pow(a0 / 90, 0.7));
+      const cut = a0 < 90 ? 0.55 + (0.45 * a0) / 90 : 1;
+      p.swing = { L, Leff, T, t: 0, ang: a0, prevAng: a0, a0, aEnd, cut, off, buckle, buckled: false, whip, results: [], hitIds: new Set(), auto: !!o.auto, fold: 0 };
       p.state = 'swing';
       this.bufferedSwing = false;
+      this.hookable = null;
+      this.pullFx = null;
+      this.riseT = 0;
       if (!o.auto) {
         this.stats.swings++;
         this.stats.maxL = Math.max(this.stats.maxL, L);
@@ -324,7 +464,7 @@
       sw.t += dt;
       const pr = U.clamp(sw.t / sw.T, 0, 1);
       sw.prevAng = sw.ang;
-      sw.ang = 90 * (1 - U.easeInQuad(pr));
+      sw.ang = sw.aEnd + (sw.a0 - sw.aEnd) * (1 - U.easeInQuad(pr));
       if (sw.buckle && pr >= 0.5 && !sw.buckled) {
         sw.buckled = true;
         this.onBuckle();
@@ -357,12 +497,18 @@
         sw.results.push(this.resolveHit(e, sw));
       }
       this.sfx('land');
-      this.addPart({ kind: 'dust', x: sw.Leff, y: 0, life: 0.35, size: 10 });
-      this.summarize(sw);
+      const lx = this.landX(sw.Leff);
+      this.addPart({ kind: 'dust', x: lx, y: this.gnd(lx), life: 0.35, size: 10 });
+      const best = this.summarize(sw);
       p.state = 'recover';
       p.recMax = this.tape.recover + sw.L * 0.0006 + 0.05;
       p.recT = p.recMax;
       if (this.sp && this.sp.kind === 'renda') { p.recMax = p.recT = 0.04; }
+      // フック：地上の敵に当てた直後なら、下へ払うと引き寄せられる
+      if (!sw.auto && best && best.e && !best.e.dead && !best.e.def.fly && HOOK_OK[best.kind] && !(best.e.hookCd > 0) && !this.ended && !this.bufferedSwing) {
+        this.hookable = { e: best.e, t: HOOK_WIN, L: sw.Leff, ang: sw.aEnd };
+        if ((MB.Save.data.total.hook || 0) + this.stats.hook < 3) this.hint('hook', '当てた直後に下へ払う（↓キー）と「フック」！ 敵を引き寄せて気絶させる。盾もはがせる！');
+      }
     }
 
     onBuckle() {
@@ -387,8 +533,14 @@
         const c = Math.hypot(e.x, e.y);
         return { r0: c - e.w / 2, r1: c + e.w / 2, c, base: c };
       }
+      if (this.env.slope) {
+        // 坂：届く長さは「床にそった長さ」ではなく、まっすぐの距離
+        const c = this.radAt(e.x);
+        return { r0: this.radAt(e.x - e.w / 2), r1: this.radAt(e.x + e.w / 2), c, base: c, slope: true };
+      }
       return { r0: e.x - e.w / 2, r1: e.x + e.w / 2, c: e.x, base: e.x };
     }
+    wcOf(e, g, ox) { return g.slope ? this.radAt(e.x + ox) : g.base + ox; }
     activeWeak(e) {
       const ws = e.weak.filter((w) => !w.open || e.flapOpen);
       if (e.jawWeak) ws.push(e.jawWeak);
@@ -401,7 +553,7 @@
       if (ws.length) {
         let bd = Infinity;
         for (const w of ws) {
-          const c = g.base + w.ox;
+          const c = this.wcOf(e, g, w.ox);
           if (Math.abs(L - c) < bd) { bd = Math.abs(L - c); wc = c; wr = w.r; }
         }
       }
@@ -411,10 +563,10 @@
       if (L < g.r0) kind = 'miss';
       else if (L <= g.r1) {
         if (sh && L <= g.r0 + e.def.shield.w) kind = 'shield';
-        else if (ws.length && Math.abs(err) <= wr) kind = Math.abs(err) <= PERFECT_TOL ? 'perfect' : 'just';
+        else if (ws.length && Math.abs(err) <= Math.max(wr, this.ptol)) kind = Math.abs(err) <= this.ptol ? 'perfect' : 'just';
         else kind = 'tip';
       } else kind = sh ? 'shield' : 'body';
-      if (e.decoys && kind === 'tip' && e.decoys.some((d) => Math.abs(L - (g.base + d)) <= 6)) e.decoyHit = true;
+      if (e.decoys && kind === 'tip' && e.decoys.some((d) => Math.abs(L - this.wcOf(e, g, d)) <= 6)) e.decoyHit = true;
       if (e.def.armor && (kind === 'tip' || kind === 'body')) kind = 'armor';
       return { kind, err, wc, g };
     }
@@ -445,8 +597,9 @@
         this.hint('armor', 'かたい甲羅！ 急所（◎）にピッタリ当てた時しかダメージが入らない。');
         return r;
       }
-      let mult = Q_MULT[q] * sw.whip;
+      let mult = Q_MULT[q] * sw.whip * (sw.cut || 1);
       const good = q === 'tip' || q === 'just' || q === 'perfect';
+      if (good && this.perk.sentan) mult *= 1.2;
       if (good && e.state === 'windup') {
         mult *= 1.5;
         e.state = 'walk';
@@ -470,6 +623,7 @@
       this.addScore(dmg * 10 * (1 + this.combo * 0.05) + ({ perfect: 500, just: 150, tip: 30 }[q] || 0));
       if (e.def.beh === 'bomb' && good && !e.dead) this.explode(e, true);
       if (e.def.beh === 'healer' && !e.dead) e.x = Math.min(300, e.x + 30);
+      if (sw.cut < 1 && good) this.hint('ceiling', '天井が低いと振りかぶれず、威力が落ちる。短く振るか、フックで引き寄せよう！');
       return r;
     }
     damageEnemy(e, dmg, q) {
@@ -500,6 +654,8 @@
         this.boss = null;
         this.bossDown = true;
         this.scramble = null;
+        this.zeroOff = 0;
+        this.zeroT = 0;
         this.slowmo(0.25, 1.2);
         this.fx.flash = 1;
         this.fx.flashColor = '#fff';
@@ -528,7 +684,7 @@
       pj.vx = 300;
       pj.vy = 90;
       this.stats.reflect++;
-      this.gauge = Math.min(100, this.gauge + 15);
+      this.addGauge(15);
       this.addScore(300);
       this.sfx('reflect');
       this.hitstop(0.05);
@@ -569,13 +725,23 @@
           this.addPop(L, 120, `${this.combo} COMBO!`, 'q-just');
         }
       } else this.combo = 0;
-      this.gauge = Math.min(100, this.gauge + ({ perfect: 22, just: 12, tip: 5 }[kind] || 0));
+      this.addGauge({ perfect: 22, just: 12, tip: 5 }[kind] || 0);
+      // ゾーン：ピッタリ3連続（急所は連続を切らない）
+      if (!sw.auto && !this.ended) {
+        if (kind === 'perfect') {
+          this.pstreak++;
+          if (this.zone > 0) this.zone = Math.min(this.zone + 2, this.zoneCap);
+          else if (this.pstreak >= 3) this.enterZone();
+          else if (this.pstreak === 2) this.addPop(L, 150, 'ゾーンまで あと1！', 'q-tip');
+        } else if (kind !== 'just') this.pstreak = 0;
+      }
       if (this.gauge >= 100 && !this.gaugeHinted) { this.gaugeHinted = true; this.hint('gauge', '必殺ゲージMAX！「必殺」ボタン（Eキー）で大技を出そう！'); }
       // 演出
       const errTxt = fb ? errLabel(fb.err, kind) : null;
       const labels = { perfect: 'ピッタリ!!', just: '急所!', tip: '先端!', body: '腹打ち', miss: fb ? '届かない' : '空振り', shield: '', armor: '' };
       if (labels[kind]) this.addPop(L, kind === 'miss' ? 30 : 58, labels[kind], 'q-' + (kind === 'shield' || kind === 'armor' ? 'body' : kind), errTxt);
-      this.ghost = { x: L, L: sw.L, kind, t: this.realT, err: fb ? fb.err : null };
+      const glx = this.landX(L);
+      this.ghost = { x: L, L: sw.L, kind, t: this.realT, err: fb ? fb.err : null, lx: glx, ly: this.gnd(glx), off: sw.off || 0 };
       if (kind === 'perfect') {
         this.sfx('perfect');
         this.hitstop(0.13);
@@ -609,7 +775,28 @@
       }
       if (res.some((r) => r.e && r.e.def.fly) && kind === 'miss') this.hint('fly', '空中の敵は床の距離より長く！ ナナメの長さ＝√(横²＋高さ²)。');
       this.emit('swing', { kind, err: fb ? fb.err : null });
+      return best;
     }
+    enterZone() {
+      const T = 8 + (this.perk.zone ? 3 : 0);
+      this.zone = T;
+      this.zoneCap = 12 + (this.perk.zone ? 3 : 0);
+      this.pstreak = 0;
+      this.stats.zone++;
+      this.sfx('zone');
+      this.vib([30, 40, 30]);
+      this.fx.banner = { text: 'ZONE!!', sub: 'スコア2倍・敵がゆっくり', t: 0, life: 1.7, zone: true };
+      this.fx.flash = 0.5;
+      this.fx.flashColor = '#FFE58A';
+      this.emit('zone', true);
+    }
+    endZone(silent) {
+      if (this.zone <= 0 && !silent) return;
+      this.zone = 0;
+      if (!silent) { this.sfx('zoneEnd'); this.addPop(150, 150, 'ゾーン終了', 'q-body'); }
+      this.emit('zone', false);
+    }
+    addGauge(n) { this.gauge = Math.min(100, this.gauge + n * (this.zone > 0 ? 1.5 : 1)); }
 
     // ---------- プレイヤーへの攻撃 ----------
     playerHit(src, dmg, kind = 'melee') {
@@ -617,10 +804,10 @@
       const p = this.p;
       const since = this.t - p.guardAt;
       if (p.guard) {
-        if (since >= 0 && since <= JG_WIN) {
+        if (since >= 0 && since <= this.jgWin) {
           this.sfx('justGuard');
           this.stats.jg++;
-          this.gauge = Math.min(100, this.gauge + 25);
+          this.addGauge(25);
           this.addScore(200);
           this.addPop(8, 70, 'ジャストガード!', 'q-just');
           this.hitstop(0.08);
@@ -689,7 +876,7 @@
       if (wantFocus && this.focus > 0) {
         if (!this.focusOn) this.sfx('focus');
         this.focusOn = true;
-        this.focus = Math.max(0, this.focus - dtReal * 0.42);
+        this.focus = Math.max(0, this.focus - (dtReal * 0.42) / (this.perk.meisou ? 1.5 : 1));
       } else {
         this.focusOn = false;
         this.focus = Math.min(1, this.focus + dtReal * (this.adjusting ? 0 : 0.28));
@@ -700,14 +887,36 @@
       if (this.focusOn) scale = Math.min(scale, 0.35);
       const dt = dtReal * scale;
       this.t += dt;
+      // ゾーン中は敵がゆっくり
+      if (this.zone > 0 && !this.ended) {
+        this.zone -= dtReal;
+        if (this.zone <= 0) this.endZone();
+      }
+      const edt = this.zone > 0 ? dt * 0.7 : dt;
+      if (this.wind && !this.ended) {
+        const w = this.wind;
+        w.t -= dt;
+        if (w.t <= 0) {
+          w.v = w.next;
+          w.next = this.windPick(w.max);
+          w.t = w.period;
+          this.sfx('wind');
+          this.addPop(150, 230, `風 ${w.v > 0 ? '→' : w.v < 0 ? '←' : ''}${U.signed(w.v)}cm`, 'q-miss');
+          this.hint('wind', `風で先端が ${Math.abs(w.v)}cm ${w.v > 0 ? '遠く' : '手前'}に流される！ そのぶん長さを直そう。`);
+        }
+      }
+      if (this.zeroT > 0) {
+        this.zeroT -= dt;
+        if (this.zeroT <= 0) { this.zeroOff = 0; this.sfx('zero', { rate: 0.8 }); this.addPop(0, 120, '0点 もどった', 'q-tip'); }
+      }
 
       this.updatePlayer(dt, dtReal);
       if (this.bot) this.updateBot(dtReal);
-      this.updateWaves(dt);
+      this.updateWaves(edt);
       if (this.timeStop > 0) this.timeStop -= dt;
       else {
-        for (const e of this.enemies) this.updateEnemy(e, dt);
-        this.updateProjs(dt);
+        for (const e of this.enemies) this.updateEnemy(e, edt);
+        this.updateProjs(edt);
       }
       this.updateDying(dt);
       this.updateParts(dt);
@@ -722,6 +931,19 @@
       const p = this.p;
       p.hurtT = Math.max(0, p.hurtT - dt);
       p.jgT = Math.max(0, p.jgT - dt);
+      this.riseT = Math.max(0, this.riseT - dt);
+      if (this.hookable) {
+        this.hookable.t -= dt;
+        if (this.hookable.t <= 0 || this.hookable.e.dead || p.state === 'stun') this.dropHook();
+      }
+      if (this.pullFx) {
+        this.pullFx.t += dt;
+        if (this.pullFx.t >= this.pullFx.T) {
+          this.pullFx = null;
+          this.riseT = 0.12;
+          if (this.bufferedSwing && p.state === 'idle' && !p.guard) this.startSwing();
+        }
+      }
       if (this.ended && this.result && this.result.win) p.winT += dt;
       if (p.state === 'swing') this.updateSwing(dt);
       else if (p.state === 'recover') {
@@ -730,7 +952,7 @@
           p.state = 'idle';
           p.swing = null;
           if (this.sp && this.sp.kind === 'renda') this.rendaNext();
-          else if (this.bufferedSwing && !p.guard) this.startSwing();
+          else if (this.bufferedSwing && !p.guard && !this.pullFx) this.startSwing();
         }
       } else if (p.state === 'stun') {
         p.stun -= dt;
@@ -750,7 +972,7 @@
         this.fx.flashColor = '#FFE58A';
         const dmg = Math.round(this.tape.power * (8 + this.tape.maxLen * 0.1) * (this.tape.spPower || 2.4));
         for (const e of this.alive()) {
-          if (e.x - e.w / 2 > this.tape.maxLen + 20) continue;
+          if (this.geo(e).r0 > this.tape.maxLen + 20) continue;
           this.damageEnemy(e, dmg, 'perfect');
           e.kbv = 260 * (1 - (e.def.kbRes || 0) * 0.5);
           e.stun = Math.max(e.stun, 1);
@@ -789,6 +1011,18 @@
       if (e.dead) return;
       e.t += dt;
       e.flash = Math.max(0, e.flash - dt);
+      if (e.hookCd > 0) e.hookCd -= dt;
+      if (e.pull) {
+        // フックで引き寄せられている
+        const pl = e.pull;
+        pl.t += dt;
+        const k = Math.min(1, pl.t / pl.T);
+        e.x = pl.from + (pl.to - pl.from) * U.easeOutCubic(k);
+        if (k >= 1) e.pull = null;
+        this.clampEnemy(e);
+        e.px = e.x;
+        return;
+      }
       if (e.kbv) {
         e.x += e.kbv * dt;
         e.kbv *= Math.exp(-dt * 9);
@@ -802,6 +1036,11 @@
         return;
       }
       if (e.still) {
+        // 今のメジャーではどうやっても届かない止まった敵は、少しすると歩いてくる（詰み防止）
+        if (this.geo(e).r0 > this.tape.maxLen - 2) {
+          e.farT = (e.farT || 0) + dt;
+          if (e.farT > 3) { e.still = false; e.state = 'walk'; }
+        } else e.farT = 0;
         if (e.def.fly) e.y = 60 + Math.sin(e.t * 2) * 3;
         this.clampEnemy(e);
         e.vx = 0;
@@ -815,6 +1054,8 @@
     }
     clampEnemy(e) {
       e.x = U.clamp(e.x, e.w / 2 + 3, 340);
+      if (!e.def.fly) e.y = this.gnd(e.x);
+      else if (this.env.ceiling) e.y = Math.min(e.y, this.env.ceiling - e.h / 2 - 3);
     }
     spd(e) { return (e.def.speed || 0) * (this.mods.fast ? 1.3 : 1); }
     melee(e, dt, moveFn) {
@@ -843,10 +1084,13 @@
       for (const pj of this.projs) {
         pj.t += dt;
         if (pj.kind === 'beam') {
+          if (!pj.fired && pj.owner && pj.owner.dead) { pj.gone = true; continue; }
+          if (pj.laser && !pj.fired && pj.owner) { pj.x = pj.owner.x - pj.owner.w / 2; pj.y = pj.owner.y; }
           if (pj.t >= pj.warn && !pj.fired) {
             pj.fired = true;
+            if (pj.laser) this.sfx('laser');
             this.playerHit(pj.owner, pj.dmg, 'beam');
-            this.shake(6);
+            this.shake(pj.laser ? 4 : 6);
           }
           if (pj.t >= pj.warn + 0.3) pj.gone = true;
           continue;
@@ -879,11 +1123,16 @@
       this.projs = this.projs.filter((p) => !p.gone);
     }
     throwScrew(e) {
-      const y0 = e.h * 0.8, T = 1.15, g = 300;
+      const y0 = e.y + e.h * 0.8, T = 1.15, g = 300;
       const x0 = e.x - e.w / 2;
       this.projs.push({ kind: 'screw', x: x0, y: y0, vx: -(x0 - 6) / T, vy: (g * T) / 2 - (y0 - 40) / T, g, t: 0, rot: 0, dmg: e.def.projDmg, owner: e });
       this.sfx('throw');
       this.hint('screw', '飛んでくるネジはガードで防げる。ジャストガードか先端を当てれば打ち返せる！');
+    }
+    fireLaser(e) {
+      this.projs.push({ kind: 'beam', laser: true, x: e.x - e.w / 2, y: e.y, t: 0, warn: 0.9, dmg: e.def.projDmg || 10, owner: e });
+      this.sfx('windup');
+      this.hint('laser', '赤い線はレーザーの合図！ 打ち返せないので「ガード」で防ごう。');
     }
     dropBar(e, dmg) {
       this.projs.push({ kind: 'bar', x: 6, y: 260, vx: 0, vy: -40, g: 900, t: 0, warn: 1.0, rot: 0, dmg, owner: e });
@@ -929,13 +1178,15 @@
     shake(n) { if (!MB.Save.data.settings.reduce) this.fx.shake = Math.max(this.fx.shake, n); }
     hitstop(s) { this.fx.hitstop = Math.max(this.fx.hitstop, s); }
     slowmo(scale, secs) { this.fx.slow = scale; this.fx.slowT = Math.max(this.fx.slowT, secs); }
-    addScore(n) { this.score += Math.round(n * (this.mods.glass ? 1.5 : 1)); }
+    addScore(n) { this.score += Math.round(n * (this.mods.glass ? 1.5 : 1) * (this.zone > 0 ? 2 : 1)); }
 
     // ---------- 終了 ----------
     finish(win) {
       if (this.ended) return;
       this.ended = true;
       this.p.guard = false;
+      this.hookable = null;
+      if (this.zone > 0) this.endZone(true);
       const st = this.stats;
       const time = Math.round(this.t);
       if (win) {
@@ -953,7 +1204,7 @@
       const r = {
         win, mode: this.mode, stageId: this.stage ? this.stage.id : null, tapeId: this.tapeId,
         score: this.score, time, stats: st, avgErr, meanErr: mean, sdErr: sd,
-        rank: n >= 3 ? D.rankOf(avgErr) : D.rankOf(null), wave: this.waveIdx + 1, mods: this.mods,
+        rank: n >= 3 ? D.rankOf(avgErr) : D.rankOf(null), wave: this.waveIdx + 1, mods: this.mods, perks: Object.keys(this.perk),
       };
       if (this.stage) r.missions = this.stage.missions.map((m) => ({ text: D.missionText(m), ok: win && D.missionOk(m, r) }));
       this.result = r;
@@ -965,23 +1216,39 @@
       const p = this.p;
       this.botCd = (this.botCd || 0) - dt;
       const threat = this.alive().find((e) => (e.state === 'windup' || e.state === 'fuse' || e.state === 'jawOpen') && e.x - e.w / 2 <= (e.def.reach || 0) + (e.state === 'jawOpen' ? e.def.clampReach : 6));
-      const shot = this.projs.find((pj) => !pj.reflected && pj.x < 34);
+      const shot = this.projs.find((pj) => (pj.kind === 'beam' ? !pj.fired && pj.t > pj.warn - 0.3 : !pj.reflected && pj.x < 34));
+      // フック：盾持ち・忍者・ネジ投げは引き寄せる。ほかはときどき
+      const cap0 = Math.min(this.tape.maxLen, this.tape.standout);
+      if (this.hookable) {
+        const he = this.hookable.e;
+        const hg = this.geo(he), hw = this.activeWeak(he);
+        const far = (hw.length ? this.wcOf(he, hg, hw[0].ox) : hg.c) > cap0;
+        if (far || (he.def.shield && he.shieldHp > 0) || he.def.beh === 'maai' || he.def.beh === 'thrower' || this.rng() < 0.25) this.pull();
+        else this.dropHook();
+      }
       if ((threat || shot) && !p.guard && (p.state === 'idle' || p.state === 'recover')) this.guard(true);
       if (!threat && !shot && p.guard) this.guard(false);
-      if (p.guard || p.state !== 'idle' && p.state !== 'recover') return;
+      if (p.guard || (p.state !== 'idle' && p.state !== 'recover') || this.pullFx) return;
       const cap = Math.min(this.tape.maxLen, this.tape.standout);
       let want;
       const tgt = this.autoTarget(true);
       if (!tgt) return;
       const T = this.swingTime(tgt.wc);
-      const aim = tgt.wc + tgt.e.vx * T + (this.botErr || 0);
-      // 間合いを読む敵は、短く構えて誘い出してから一気に伸ばす
-      if (aim > cap) want = tgt.e.def.margin ? 30 : cap - 5;
-      else want = U.clamp(aim, 6, cap);
+      const aim = tgt.wc + tgt.e.vx * T + (this.botErr || 0) - this.envOff();
+      // 間合いを読む敵は、短く構えて誘い出してから一気に伸ばす。
+      // 急所が遠い地上の敵は、体の前を先端で叩いてフックで引き寄せる
+      let front = false;
+      if (aim > cap) {
+        const r0 = this.geo(tgt.e).r0 + tgt.e.vx * T - this.envOff();
+        const fr = Math.min(r0 + 4, cap);
+        if (tgt.e.def.margin) want = 30;
+        else if (!tgt.e.def.fly && r0 + 1 <= cap) { want = U.clamp(fr, 6, cap); front = true; }
+        else want = cap - 5;
+      } else want = U.clamp(aim, 6, cap);
       const d = want - this.Lf;
       const step = Math.sign(d) * Math.min(Math.abs(d), 380 * dt);
       if (Math.abs(d) > 0.6) this.adjust(step);
-      else if (aim <= cap && p.state === 'idle' && this.botCd <= 0) {
+      else if ((aim <= cap || front) && p.state === 'idle' && this.botCd <= 0) {
         this.startSwing();
         this.botCd = U.rnd(0.15, 0.5);
         this.botErr = U.rnd(-4, 4);
@@ -1128,7 +1395,7 @@
         e.st += dt;
         if (e.st >= d.fuse) {
           const p = this.p;
-          const jg = p.guard && this.t - p.guardAt <= JG_WIN;
+          const jg = p.guard && this.t - p.guardAt <= this.jgWin;
           if (jg) { this.playerHit(e, 0); e.x += 70; this.explode(e, true); }
           else { this.playerHit(e, d.boom.pdmg); this.explode(e, false); }
         }
@@ -1255,6 +1522,76 @@
           this.addPop(e.x, e.h + 16, '定規ビーム!', 'q-miss');
         } else if (e.atkN % 4 === 0) {
           this.spawn(U.pick(['slime', 'hopper', 'fly', 'spring']), { x: 310 });
+        } else {
+          this.dropBar(e, 14);
+          this.sfx('windup');
+        }
+      }
+      if (e.state !== 'walk') this.melee(e, dt);
+    },
+    // 測量ドローン：離れてレーザー。撃つたびに少し近づく
+    drone(e, dt) {
+      const d = e.def;
+      if (e.hold == null) e.hold = d.hold[0] + this.rng() * (d.hold[1] - d.hold[0]);
+      e.y = U.lerp(e.y, d.fly.y + Math.sin(e.t * 1.6) * d.fly.amp, 0.08);
+      if (e.state === 'walk') {
+        if (e.x > e.hold) e.x -= this.spd(e) * dt;
+        else { e.state = 'hold'; e.st = d.shotCd * 0.4; }
+      } else if (e.state === 'hold') {
+        e.st += dt;
+        if (e.x > e.hold + 2) e.x -= this.spd(e) * dt;
+        if (e.st >= d.shotCd) { e.state = 'aimShot'; e.st = 0; this.fireLaser(e); }
+      } else if (e.state === 'aimShot') {
+        e.st += dt;
+        if (e.st >= 1.2) { e.state = 'hold'; e.st = 0; e.hold = Math.max(70, e.hold - 14); }
+      } else e.state = 'walk';
+    },
+    // ゼロテン大王：メジャーの「0」をずらす。体力が減ると風・無重力
+    zeroking(e, dt) {
+      const d = e.def;
+      const r = e.hp / e.maxHp;
+      const phase = r > 0.66 ? 1 : r > 0.33 ? 2 : 3;
+      if (phase !== e.phase) {
+        e.phase = phase;
+        if (phase === 2) {
+          this.setEnv({ ...this.env, wind: { max: 7, period: 4.5 } });
+          this.say('大王が送風口を開けた！ 「風 →+5cm」なら 5cm 短く！', 4.5);
+          this.sfx('bossWarn');
+        }
+        if (phase === 3) {
+          this.setEnv({ ...this.env, float: { amp: 6, freq: 0.7 } });
+          this.say('重力が消えた！ 先端のズレが0に近い瞬間をねらえ！', 4.5);
+          this.spawn('ninja', { x: 300 });
+          this.sfx('bossWarn');
+        }
+      }
+      // 0点ずらし（表示の数字がウソになる）
+      e.timer3 = (e.timer3 || 0) + dt;
+      if (!this.zeroOff && e.timer3 >= (phase === 1 ? 5 : 3.5)) {
+        e.timer3 = 0;
+        this.zeroOff = U.pick([-20, -12, 12, 20], this.rng);
+        this.zeroT = 6;
+        this.sfx('zero');
+        this.addPop(e.x, e.h + 24, '0点ずらし！', 'q-miss', `表示が ${U.signed(this.zeroOff)}cm ずれた`);
+        if (!this.zeroTold) { this.zeroTold = true; this.say('メジャーの数字がウソになった！ 床の定規と「あと何cm」を信じろ！', 4.5); }
+      }
+      const home = 172 + Math.sin(e.t * 0.45) * 40;
+      if (e.state === 'walk') {
+        // フックで引き寄せられると、戻るのに少し時間がかかる
+        e.x += (home - e.x) * Math.min(1, dt * (e.x < home - 20 ? 0.45 : 1.2));
+        if (e.x - e.w / 2 <= d.reach) { e.state = 'windup'; e.st = 0; this.sfx('windup'); }
+      }
+      e.timer += dt;
+      const every = phase === 1 ? 3.2 : phase === 2 ? 2.8 : 2.3;
+      if (e.timer >= every && e.state === 'walk') {
+        e.timer = 0;
+        e.atkN = (e.atkN || 0) + 1;
+        if (e.atkN % 3 === 0) {
+          this.projs.push({ kind: 'beam', x: e.x, y: 60, t: 0, warn: 1.0, dmg: 16, owner: e });
+          this.sfx('windup');
+          this.addPop(e.x, e.h + 16, 'ゼロ点ビーム!', 'q-miss');
+        } else if (e.atkN % 4 === 0) {
+          this.spawn(U.pick(['ukisura', 'drone', 'slime', 'hopper'], this.rng), { x: 310 });
         } else {
           this.dropBar(e, 14);
           this.sfx('windup');

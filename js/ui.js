@@ -39,19 +39,29 @@
   function modal(id, on) { $('#scr-' + id).classList.toggle('show', on); }
 
   UI.toastQ = [];
-  UI.toast = function (html) {
-    UI.toastQ.push(html);
-    if (UI.toastQ.length === 1) nextToast();
+  // quick：連続で買ったときなどは、待たせずに中身を差しかえる
+  let toastTimer = null;
+  UI.toast = function (html, quick) {
+    const q = UI.toastQ;
+    const last = q[q.length - 1];
+    if (quick && last && last.quick) {
+      last.html = html;
+      if (q.length === 1) { $('#toast').innerHTML = html; clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 1500); }
+      return;
+    }
+    q.push({ html, quick: !!quick });
+    if (q.length === 1) nextToast();
   };
   function nextToast() {
     const t = $('#toast');
     if (!UI.toastQ.length) return;
-    t.innerHTML = UI.toastQ[0];
+    t.innerHTML = UI.toastQ[0].html;
     t.classList.add('show');
-    setTimeout(() => {
-      t.classList.remove('show');
-      setTimeout(() => { UI.toastQ.shift(); nextToast(); }, 320);
-    }, 2400);
+    toastTimer = setTimeout(hideToast, UI.toastQ[0].quick ? 1500 : 2400);
+  }
+  function hideToast() {
+    $('#toast').classList.remove('show');
+    setTimeout(() => { UI.toastQ.shift(); nextToast(); }, 320);
   }
   function confirmBox(text, yes) {
     $('#confirmText').textContent = text;
@@ -83,8 +93,14 @@
     }).join('');
   };
 
+  const upgOf = (id) => (sd().upg && sd().upg[id]) || { reach: 0, speed: 0, power: 0 };
+  const upgTag = (id) => {
+    const u = upgOf(id);
+    const n = (u.reach || 0) + (u.speed || 0) + (u.power || 0);
+    return n ? ` <span class="upg-tag">強化+${n}</span>` : '';
+  };
   function tapeStats(id) {
-    const t = D.TAPES[id];
+    const t = D.tapeStats(id, sd(), 'story');
     const speed = 1 - U.clamp((t.swingBase + 150 * t.swingK - 0.2) / 0.3, 0, 0.9);
     return `<div class="stat"><span>リーチ</span><div><i style="width:${(t.maxLen / 280) * 100}%"></i></div></div>
       <div class="stat"><span>速さ</span><div><i style="width:${speed * 100}%"></i></div></div>
@@ -96,7 +112,8 @@
     const ids = D.TAPE_ORDER.filter((k) => sd().tapes[k]);
     el.innerHTML = ids.map((k) => {
       const t = D.TAPES[k];
-      return `<button class="tape-card ${k === sel ? 'on' : ''}" data-tape="${k}"><h5>${U.esc(t.name)}</h5><p>${U.esc(t.sub)}・限界${t.standout >= 999 ? 'なし' : t.standout + 'cm'}・必殺「${U.esc(t.sp)}」</p>${tapeStats(k)}</button>`;
+      const ts = D.tapeStats(k, sd(), 'story');
+      return `<button class="tape-card ${k === sel ? 'on' : ''}" data-tape="${k}"><h5>${U.esc(t.name)}${upgTag(k)}</h5><p>${U.esc(t.sub)}・限界${ts.standout >= 999 ? 'なし' : ts.standout + 'cm'}・必殺「${U.esc(t.sp)}」</p>${tapeStats(k)}</button>`;
     }).join('');
     el.onclick = (ev) => {
       const b = ev.target.closest('[data-tape]');
@@ -134,6 +151,9 @@
     }
     $('#prepTapeHead').textContent = '使うメジャー';
     tapePicker(sd().equip, (k) => { sd().equip = k; S.save(); UI.render.prep(); });
+    const eq = (sd().perkEq || []).filter((k) => D.PERKS[k] && sd().perks[k]);
+    const owned = Object.keys(sd().perks || {}).length;
+    $('#prepPerks').innerHTML = `<span class="pp-head">刻印 ${eq.length}/${D.perkSlots(sd())}</span>${eq.length ? eq.map((k) => `<span class="perk-chip">${U.esc(D.PERKS[k].name)}</span>`).join('') : `<span class="pp-none">${owned ? 'なし（ショップの「刻印」で装備）' : 'なし（ショップの「刻印」で買える）'}</span>`}`;
   };
 
   UI.dailyInfo = function () {
@@ -211,6 +231,35 @@
           <p class="desc">${U.esc(t.desc)}</p>${tapeStats(k)}<p class="sp">必殺「<b>${U.esc(t.sp)}</b>」${U.esc(t.spDesc)}</p>${btn}</div>`;
       }).join('');
       el.querySelectorAll('[data-tapeicon]').forEach((c) => tapeIcon(c, c.dataset.tapeicon));
+    } else if (UI.shopTab === 'upg') {
+      const ids = D.TAPE_ORDER.filter((k) => sd().tapes[k]);
+      el.innerHTML = '<p class="world-sub">メジャーごとに3段階ずつ強化できる（今日の測定では強化なしの公平ルール）</p>' + ids.map((k) => {
+        const t = D.TAPES[k], u = upgOf(k);
+        const rows = D.UPG_ORDER.map((st) => {
+          const lv = u[st] || 0;
+          const pips = [0, 1, 2].map((i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
+          const info = D.UPGRADES[st];
+          let btn;
+          if (lv >= D.UPG_MAX) btn = '<button class="btn" disabled>最大</button>';
+          else { const c = D.upgCost(k, lv); btn = `<button class="btn primary" data-upg="${k}:${st}" ${sd().coins < c ? 'disabled' : ''}><span class="coin">${U.fmt(c)}</span></button>`; }
+          return `<div class="upg-row"><div class="upg-name">${info.name}<span class="pips">${pips}</span><small>${U.esc(lv >= D.UPG_MAX ? info.desc(lv) : `Lv${lv + 1}で ${info.desc(lv + 1)}`)}</small></div>${btn}</div>`;
+        }).join('');
+        return `<div class="card shop-item"><div class="top"><canvas data-tapeicon="${k}"></canvas><div><h4>${U.esc(t.name)}${upgTag(k)}</h4><div class="sub">${sd().equip === k ? '使用中' : U.esc(t.sub)}</div></div></div>${rows}${tapeStats(k)}</div>`;
+      }).join('');
+      el.querySelectorAll('[data-tapeicon]').forEach((c) => tapeIcon(c, c.dataset.tapeicon));
+    } else if (UI.shopTab === 'perks') {
+      const eq = sd().perkEq || [];
+      const slots = D.perkSlots(sd());
+      el.innerHTML = `<p class="world-sub">装備中 ${eq.length} / ${slots}${slots < 3 ? '（4-5 クリアで3つ目の枠）' : ''}　今日の測定では無効</p>` + D.PERK_ORDER.map((k) => {
+        const pk = D.PERKS[k];
+        const own = sd().perks[k];
+        const on = eq.includes(k);
+        let btn;
+        if (!own) btn = `<button class="btn primary" data-perkbuy="${k}" ${sd().coins < pk.cost ? 'disabled' : ''}><span class="coin">${U.fmt(pk.cost)}</span>で買う</button>`;
+        else if (on) btn = `<button class="btn" data-perkeq="${k}">はずす</button>`;
+        else btn = `<button class="btn primary" data-perkeq="${k}" ${eq.length >= slots ? 'disabled' : ''}>${eq.length >= slots ? '枠がいっぱい' : '装備する'}</button>`;
+        return `<div class="card shop-item perk ${on ? 'on' : ''}"><div class="top"><div class="perk-badge">${U.esc(pk.name.slice(0, 1))}</div><div><h4>${U.esc(pk.name)}${on ? ' <span class="upg-tag">装備中</span>' : ''}</h4><div class="sub">${U.esc(pk.desc)}</div></div></div>${btn}</div>`;
+      }).join('');
     } else {
       el.innerHTML = D.SKIN_ORDER.map((k) => {
         const s = D.SKINS[k];
@@ -250,7 +299,8 @@
       el.innerHTML = `<div class="card"><dl class="kv">
         <dt>総スイング</dt><dd>${U.fmt(t.swings)}</dd><dt>ピッタリ</dt><dd>${U.fmt(t.perfect)}</dd><dt>急所ヒット</dt><dd>${U.fmt(t.just)}</dd>
         <dt>急所率</dt><dd>${acc}%</dd><dt>最大コンボ</dt><dd>${t.bestCombo}</dd><dt>ジャストガード</dt><dd>${U.fmt(t.jg)}</dd>
-        <dt>打ち返し</dt><dd>${U.fmt(t.reflect)}</dd><dt>折れた回数</dt><dd>${U.fmt(t.buckle)}</dd><dt>倒したズレモン</dt><dd>${U.fmt(t.kills)}</dd>
+        <dt>打ち返し</dt><dd>${U.fmt(t.reflect)}</dd><dt>フック</dt><dd>${U.fmt(t.hook || 0)}</dd><dt>ゾーン</dt><dd>${U.fmt(t.zone || 0)}</dd>
+        <dt>折れた回数</dt><dd>${U.fmt(t.buckle)}</dd><dt>倒したズレモン</dt><dd>${U.fmt(t.kills)}</dd>
         <dt>ストーリー★</dt><dd>${S.totalStars()} / ${D.STAGES.length * 3}</dd><dt>無限道場 最高</dt><dd>${U.fmt(sd().endlessBest)}（W${sd().endlessWave}）</dd>
         <dt>今日の測定 連続</dt><dd>${sd().daily.streak}日</dd><dt>プレイ回数</dt><dd>${U.fmt(t.plays)}</dd></dl></div>`;
     }
@@ -285,8 +335,9 @@
     $('#hud').classList.remove('hidden');
     $('#coach').classList.add('hidden');
     UI.hudCache = {};
-    const bgm = cfg.mode === 'story' ? D.WORLDS[cfg.stage.world].bgm : 'dojo';
-    MB.Audio.playBgm(bgm);
+    // 曲：ステージ → ボス（ゼロテン大王は専用曲）。ゾーン中はゾーンの曲
+    let base = cfg.mode === 'story' ? D.WORLDS[cfg.stage.world].bgm : 'dojo';
+    MB.Audio.playBgm(base);
     b.on('coach', (c) => {
       $('#coachText').textContent = c.text;
       const el = $('#coach');
@@ -295,7 +346,8 @@
       void el.offsetWidth;
       el.style.animation = '';
     });
-    b.on('boss', () => MB.Audio.playBgm('boss'));
+    b.on('boss', (id) => { base = id === 'zeroking' ? 'boss2' : 'boss'; if (!(b.zone > 0)) MB.Audio.playBgm(base); });
+    b.on('zone', (on) => { if (MB.battle === b) MB.Audio.playBgm(on ? 'zone' : base); });
     b.on('end', (r) => { if (MB.battle === b) UI.showResult(r); });
     sd().total.plays++;
   };
@@ -373,6 +425,8 @@
     t.reflect += st.reflect;
     t.buckle += st.buckle;
     t.kills += st.kills;
+    t.hook = (t.hook || 0) + (st.hook || 0);
+    t.zone = (t.zone || 0) + (st.zone || 0);
     t.bestCombo = Math.max(t.bestCombo, st.maxCombo);
     if (st.perfectLong) t.perfectLong = true;
     if (st.perfectShort) t.perfectShort = true;
@@ -416,6 +470,7 @@
       if (r.score > dd.best) { dd.best = r.score; info.newBest = true; }
       coins += Math.floor(r.score / 200);
     }
+    if (r.perks && r.perks.includes('kinun')) coins = Math.round(coins * 1.25);
     d.coins += coins;
     info.coins = coins;
     // 実績
@@ -462,7 +517,9 @@
     // 判定
     const rows = [['ピッタリ', st.perfect, '#E8322B'], ['急所', st.just, '#FF9F0A'], ['先端', st.tip, '#F2B705'], ['腹打ち', st.body + st.blocked, '#9AA3AE'], ['空振り', st.miss + st.buckle, '#3D4A5C']];
     const mx = Math.max(1, ...rows.map((x) => x[1]));
-    $('#resJudge').innerHTML = rows.map(([n, v, c]) => `<div class="jrow"><span>${n}</span><div><i style="width:${(v / mx) * 100}%;background:${c}"></i></div><b>${v}</b></div>`).join('') + `<div class="jrow"><span>最大コンボ</span><span></span><b>${st.maxCombo}</b></div>`;
+    $('#resJudge').innerHTML = rows.map(([n, v, c]) => `<div class="jrow"><span>${n}</span><div><i style="width:${(v / mx) * 100}%;background:${c}"></i></div><b>${v}</b></div>`).join('') + `<div class="jrow"><span>最大コンボ</span><span></span><b>${st.maxCombo}</b></div>`
+      + (st.hook ? `<div class="jrow"><span>フック</span><span></span><b>${st.hook}</b></div>` : '')
+      + (st.zone ? `<div class="jrow"><span>ゾーン</span><span></span><b>${st.zone}</b></div>` : '');
     // クセ診断（誤差のヒストグラム）
     const bins = new Array(11).fill(0);
     for (const e of st.errs) bins[U.clamp(Math.round(e / 4) + 5, 0, 10)]++;
@@ -539,6 +596,10 @@
     }
   }
 
+  function checkAch() {
+    for (const a of D.ACHIEVEMENTS) if (!sd().ach[a.id] && a.test(sd())) { sd().ach[a.id] = U.dateKey(); UI.toast(`実績解除！ <b>${U.esc(a.name)}</b>`); setTimeout(() => play('achieve'), 600); }
+  }
+
   // ---------- イベント ----------
   UI.init = function () {
     document.addEventListener('click', (ev) => {
@@ -573,8 +634,41 @@
         if (sd().coins < t.cost) return;
         sd().coins -= t.cost; sd().tapes[k] = true; sd().equip = k; S.save();
         play('coin'); play('unlock'); UI.toast(`<b>${U.esc(t.name)}</b> を手に入れた！`);
-        for (const a of D.ACHIEVEMENTS) if (!sd().ach[a.id] && a.test(sd())) { sd().ach[a.id] = U.dateKey(); UI.toast(`実績解除！ <b>${U.esc(a.name)}</b>`); }
+        checkAch();
         S.save(); UI.render.shop(); refreshCoins(); return;
+      }
+      const ug = ev.target.closest('[data-upg]');
+      if (ug) {
+        const [k, st] = ug.dataset.upg.split(':');
+        const d = sd();
+        d.upg = d.upg || {};
+        const u = d.upg[k] = d.upg[k] || { reach: 0, speed: 0, power: 0 };
+        const lv = u[st] || 0;
+        const c = D.upgCost(k, lv);
+        if (lv >= D.UPG_MAX || d.coins < c) return;
+        d.coins -= c; u[st] = lv + 1;
+        play('upgrade'); UI.toast(`${U.esc(D.TAPES[k].name)}の${D.UPGRADES[st].name}が Lv${lv + 1} に！`, true);
+        checkAch();
+        S.save(); UI.render.shop(); refreshCoins(); return;
+      }
+      const pb = ev.target.closest('[data-perkbuy]');
+      if (pb) {
+        const k = pb.dataset.perkbuy, pk = D.PERKS[k], d = sd();
+        if (d.perks[k] || d.coins < pk.cost) return;
+        d.coins -= pk.cost; d.perks[k] = true;
+        if ((d.perkEq || []).length < D.perkSlots(d)) d.perkEq = [...(d.perkEq || []), k];
+        play('upgrade'); UI.toast(`刻印「<b>${U.esc(pk.name)}</b>」を手に入れた！`, true);
+        checkAch();
+        S.save(); UI.render.shop(); refreshCoins(); return;
+      }
+      const pe = ev.target.closest('[data-perkeq]');
+      if (pe) {
+        const k = pe.dataset.perkeq, d = sd();
+        const eqs = d.perkEq || [];
+        if (eqs.includes(k)) d.perkEq = eqs.filter((x) => x !== k);
+        else if (eqs.length < D.perkSlots(d)) d.perkEq = [...eqs, k];
+        else return;
+        play('ok'); S.save(); UI.render.shop(); return;
       }
       const eq = ev.target.closest('[data-equip]');
       if (eq) { play('ok'); sd().equip = eq.dataset.equip; S.save(); UI.render.shop(); return; }

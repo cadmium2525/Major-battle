@@ -58,5 +58,14 @@
   "ok":         { "preset": "kettei", "volume": -10 },
   "back":       { "preset": "cancel", "volume": -11 },
   "unlock":     { "preset": "levelup", "volume": -6 },
-  "achieve":    { "preset": "hirameki", "length": 0.8, "volume": -8 }
+  "achieve":    { "preset": "hirameki", "length": 0.8, "volume": -8 },
+
+  "hook":       { "mix": [{ "preset": "click", "pitch": 7 }, { "preset": "tick", "at": 0.03, "gain": -2 }], "volume": -5 },
+  "pull":       { "mix": [{ "preset": "taperewind", "length": 0.25, "pitch": 10, "space": 0 }, { "preset": "punch", "at": 0.2, "gain": -3 }], "volume": -5 },
+  "zone":       { "mix": [{ "preset": "riser", "length": 0.45 }, { "preset": "jan", "at": 0.42 }, { "preset": "sparkle", "at": 0.46, "gain": -5 }], "volume": -3 },
+  "zoneEnd":    { "preset": "downer", "length": 0.5, "volume": -9 },
+  "wind":       { "preset": "wind", "length": 1.1, "volume": -11 },
+  "zero":       { "mix": [{ "preset": "glitch" }, { "preset": "scan", "at": 0.12, "gain": -4 }], "volume": -6 },
+  "laser":      { "preset": "laser", "volume": -7 },
+  "upgrade":    { "mix": [{ "preset": "powerup" }, { "preset": "kiran", "at": 0.18, "gain": -5 }], "volume": -6 }
 }

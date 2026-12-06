@@ -52,8 +52,19 @@
       if (dragId == null) dragId = p.id;
     }
     if (!p.moved || dragId !== p.id || !inBattle()) return;
-    MB.battle.setAdjusting(true);
+    const b = MB.battle;
+    if (p.pulled) return; // フックを引いた指は、離すまで長さを変えない
     p.speed = p.speed * 0.6 + (Math.abs(dy) / dt) * 0.4; // px/ms
+    // フック：当てた直後に下へ払うと引き寄せる
+    if (b.hookable && dy > 0) {
+      p.hookDy = (p.hookDy || 0) + dy;
+      if (p.hookDy >= 22) {
+        p.hookDy = 0;
+        if (b.pull()) { p.pulled = true; p.carry = 0; return; }
+      } else return;
+    }
+    if (p.hookDy) { p.carry += -p.hookDy * 0.2 * sens(); p.hookDy = 0; }
+    b.setAdjusting(true);
     const accel = 1 + U.clamp((p.speed - 0.25) * 2.6, 0, 3.6);
     p.carry += -dy * 0.2 * sens() * accel;
     const whole = Math.trunc(p.carry);
@@ -69,6 +80,8 @@
       if (MB.battle) MB.battle.setAdjusting(false);
     }
     if (cancelled || !inBattle()) return;
+    if (p.pulled) return;
+    if (p.hookDy && MB.battle.hookable) MB.battle.dropHook();
     const quick = performance.now() - p.t0 < 350;
     const mode = S.data.settings.swingMode;
     if (!p.moved && quick) MB.battle.swing();
@@ -87,6 +100,7 @@
     if (ev.deltaMode === 1) d *= 16;
     else if (ev.deltaMode === 2) d *= 300;
     const b = MB.battle;
+    if (b.hookable && d > 0 && b.pull()) return;
     if (ev.shiftKey) {
       wheelAcc += d;
       if (Math.abs(wheelAcc) >= 25) { b.adjust(-Math.sign(wheelAcc)); wheelAcc = 0; }
@@ -163,6 +177,8 @@
         ev.preventDefault();
         break;
       case 'ArrowDown': case 's': case 'S':
+        // フック中に ↓ を押すと引き寄せる（押しっぱなしなら少し後から縮める）
+        if (!held.down && b.hookable && b.pull()) { held.down = performance.now() + 250; held.carry = 0; ev.preventDefault(); break; }
         if (!held.down) { b.adjust(-1); held.down = performance.now(); held.carry = 0; }
         b.setAdjusting(true);
         ev.preventDefault();

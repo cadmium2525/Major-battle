@@ -1,0 +1,341 @@
+{
+ "name": "最終決戦！ゼロテン大王",
+ "bpm": 136,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 16,
+ "key": "C minor",
+ "style": "epic",
+ "seed": 5,
+ "loop": true,
+ "tail": 0,
+ "chords": [
+  [
+   0,
+   "Cm"
+  ],
+  [
+   4,
+   "Ab"
+  ],
+  [
+   8,
+   "Eb"
+  ],
+  [
+   12,
+   "Bb"
+  ],
+  [
+   16,
+   "Cm"
+  ],
+  [
+   20,
+   "Ab"
+  ],
+  [
+   24,
+   "Eb"
+  ],
+  [
+   28,
+   "Bb"
+  ],
+  [
+   32,
+   "Cm"
+  ],
+  [
+   36,
+   "Ab"
+  ],
+  [
+   40,
+   "Eb"
+  ],
+  [
+   44,
+   "Bb"
+  ],
+  [
+   48,
+   "Cm"
+  ],
+  [
+   52,
+   "Ab"
+  ],
+  [
+   56,
+   "Eb"
+  ],
+  [
+   60,
+   "Bb"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 32,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 32,
+   "len": 32,
+   "name": "B",
+   "label": "サビ"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 1.9,
+   "decay": 3.4,
+   "damp": 6500,
+   "predelay": 0.03
+  }
+ },
+ "master": {
+  "loudness": -14
+ },
+ "tracks": [
+  {
+   "id": "strings",
+   "name": "ストリングス",
+   "inst": "strings",
+   "volume": -7,
+   "sends": {
+    "reverb": 0.3
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "voicing": "wide",
+      "register": 60,
+      "vel": 0.65,
+      "seed": 5001
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "voicing": "wide",
+      "register": 60,
+      "vel": 0.65,
+      "seed": 5002
+     }
+    }
+   ]
+  },
+  {
+   "id": "ost",
+   "name": "オスティナート",
+   "inst": "pizz",
+   "volume": -6,
+   "sends": {
+    "reverb": 0.2
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "piano8",
+      "register": 60,
+      "maxNotes": 3,
+      "vel": 0.65,
+      "seed": 5011
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "piano8",
+      "register": 60,
+      "maxNotes": 3,
+      "vel": 0.65,
+      "seed": 5012
+     }
+    }
+   ]
+  },
+  {
+   "id": "choir",
+   "name": "クワイア",
+   "inst": "choir",
+   "volume": -6.5,
+   "sends": {
+    "reverb": 0.4
+   },
+   "clips": [
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "register": 67,
+      "maxNotes": 3,
+      "vel": 0.55,
+      "seed": 5022
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "ブラス",
+   "inst": "brass",
+   "volume": 1,
+   "sends": {
+    "reverb": 0.3
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.4,
+      "lo": 55,
+      "hi": 77,
+      "seed": 6131
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.5,
+      "lo": 55,
+      "hi": 77,
+      "seed": 6593
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "低音",
+   "inst": "reese",
+   "volume": -0.5,
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root",
+      "lo": 33,
+      "hi": 48,
+      "approach": 0.2,
+      "seed": 5041
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 33,
+      "hi": 48,
+      "approach": 0.2,
+      "seed": 5042
+     }
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "打楽器",
+   "type": "drums",
+   "kit": "cinematic",
+   "volume": -0.5,
+   "sends": {
+    "reverb": 0.2
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "cinematic",
+      "seed": 5051,
+      "intensity": 0.74
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "cinematic",
+      "seed": 5052,
+      "intensity": 1,
+      "crash": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "fx",
+   "name": "効果音",
+   "type": "sfx",
+   "volume": -6,
+   "sends": {
+    "reverb": 0.2
+   },
+   "clips": [
+    {
+     "at": 0,
+     "sfx": {
+      "preset": "braam"
+     },
+     "gain": -8
+    },
+    {
+     "at": 24.724,
+     "sfx": {
+      "preset": "riser",
+      "length": 1.5
+     },
+     "gain": -6
+    },
+    {
+     "at": 32,
+     "sfx": {
+      "preset": "impact"
+     },
+     "gain": -4
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "epic",
+  "seed": 5,
+  "key": "C minor",
+  "energy": 1,
+  "bpm": 136,
+  "loop": true
+ }
+}

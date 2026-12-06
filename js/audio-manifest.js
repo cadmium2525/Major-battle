@@ -325,6 +325,62 @@ MB.AUDIO_MANIFEST = {
    ],
    "gain": 0.3981,
    "dur": 1.518
+  },
+  "hook": {
+   "files": [
+    "sfx/hook.mp3"
+   ],
+   "gain": 0.5623,
+   "dur": 1.633
+  },
+  "pull": {
+   "files": [
+    "sfx/pull.mp3"
+   ],
+   "gain": 0.5623,
+   "dur": 0.52
+  },
+  "zone": {
+   "files": [
+    "sfx/zone.mp3"
+   ],
+   "gain": 0.7079,
+   "dur": 2.457
+  },
+  "zoneEnd": {
+   "files": [
+    "sfx/zoneEnd.mp3"
+   ],
+   "gain": 0.3548,
+   "dur": 1.792
+  },
+  "wind": {
+   "files": [
+    "sfx/wind.mp3"
+   ],
+   "gain": 0.2818,
+   "dur": 4.431
+  },
+  "zero": {
+   "files": [
+    "sfx/zero.mp3"
+   ],
+   "gain": 0.5012,
+   "dur": 1.512
+  },
+  "laser": {
+   "files": [
+    "sfx/laser.mp3"
+   ],
+   "gain": 0.4467,
+   "dur": 0.888
+  },
+  "upgrade": {
+   "files": [
+    "sfx/upgrade.mp3"
+   ],
+   "gain": 0.5012,
+   "dur": 2.167
   }
  },
  "bgm": {
@@ -369,6 +425,27 @@ MB.AUDIO_MANIFEST = {
    "loopEnd": 30.5,
    "bpm": 128,
    "name": "第3章 寸法の果て"
+  },
+  "boss2": {
+   "file": "bgm/boss2.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 28.73529,
+   "bpm": 136,
+   "name": "最終決戦！ゼロテン大王"
+  },
+  "w4": {
+   "file": "bgm/w4.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 33.04237,
+   "bpm": 118,
+   "name": "第4章 無重力ステーション"
+  },
+  "zone": {
+   "file": "bgm/zone.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 14.21429,
+   "bpm": 140,
+   "name": "ZONE！"
   }
  }
 };

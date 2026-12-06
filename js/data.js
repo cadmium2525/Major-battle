@@ -45,6 +45,44 @@
   };
   D.TAPE_ORDER = ['std', 'pocket', 'cloth', 'pro', 'laser', 'gold'];
 
+  // ---------- メジャー強化（メジャーごと・各3段階） ----------
+  D.UPGRADES = {
+    reach: { name: 'リーチ', desc: (lv) => `最大の長さ +${lv * 5}cm・限界 +${lv * 6}cm` },
+    speed: { name: '速さ', desc: (lv) => `振り・戻りが ${lv * 6}% 速い` },
+    power: { name: '威力', desc: (lv) => `ダメージ +${lv * 8}%` },
+  };
+  D.UPG_ORDER = ['reach', 'speed', 'power'];
+  D.UPG_MAX = 3;
+  const UPG_TIER = { std: 1, pocket: 1, cloth: 1.2, pro: 1.5, laser: 1.5, gold: 2 };
+  D.upgCost = (tapeId, lv) => Math.round([150, 350, 700][lv] * (UPG_TIER[tapeId] || 1) / 10) * 10;
+  // 強化と刻印を反映したメジャーの性能（今日の測定・デモは強化なしの公平ルール）
+  D.tapeStats = function (id, save, mode) {
+    const t = { ...D.TAPES[id] };
+    if (!save || mode === 'daily' || mode === 'demo') return t;
+    const u = (save.upg && save.upg[id]) || {};
+    const r = u.reach || 0, s = u.speed || 0, p = u.power || 0;
+    t.maxLen += r * 5;
+    if (t.standout < 999) t.standout = Math.min(t.maxLen, t.standout + r * 6);
+    const k = 1 - s * 0.06;
+    t.swingBase *= k; t.swingK *= k; t.recover *= k;
+    t.power *= 1 + p * 0.08;
+    return t;
+  };
+
+  // ---------- 刻印（買って装備。今日の測定では無効） ----------
+  D.PERKS = {
+    seimitsu: { name: '精密', desc: 'ピッタリの判定が 1.5cm → 2.2cm に広がる', cost: 900 },
+    sentan: { name: '鋭い先端', desc: '先端・急所・ピッタリのダメージ +20%', cost: 700 },
+    kamae: { name: '見切り', desc: 'ジャストガードの受付が 0.2秒 → 0.28秒', cost: 600 },
+    meisou: { name: '瞑想', desc: '集中ゲージが 1.5倍長持ち', cost: 450 },
+    tsuri: { name: '釣り名人', desc: 'フックで引き寄せる距離 +50%・気絶 +0.5秒', cost: 600 },
+    zone: { name: '没頭', desc: 'ゾーンの時間 +3秒', cost: 800 },
+    ganjo: { name: '頑丈', desc: '最大HP +20', cost: 550 },
+    kinun: { name: '金運', desc: 'もらえるコイン +25%', cost: 1000 },
+  };
+  D.PERK_ORDER = Object.keys(D.PERKS);
+  D.perkSlots = (save) => (save.cleared['4-5'] ? 3 : 2);
+
   // ---------- 着せ替え ----------
   D.SKINS = {
     classic: { name: 'クラシック', case: '#E8322B', caseDark: '#A9201B', blade: '#FFD21F', tick: '#1B1B1F', num: '#E8322B', cost: 0 },
@@ -54,8 +92,9 @@
     wood: { name: '木目', case: '#9A6A3E', caseDark: '#6B4524', blade: '#F3E3C0', tick: '#3A2614', num: '#B23A1E', cost: 400 },
     neon: { name: 'ネオン', case: '#1D1F2B', caseDark: '#0B0C12', blade: '#B6FF3B', tick: '#10140A', num: '#FF2E7E', cost: 500 },
     gold: { name: '黄金', case: '#D9A520', caseDark: '#9C7410', blade: '#FFE58A', tick: '#5A3E00', num: '#B3261E', cost: 1500 },
+    cosmo: { name: 'コスモ', case: '#3B3F8F', caseDark: '#232663', blade: '#E7ECFF', tick: '#1B1D45', num: '#FF4FA3', cost: 800 },
   };
-  D.SKIN_ORDER = ['classic', 'mint', 'sakura', 'stealth', 'wood', 'neon', 'gold'];
+  D.SKIN_ORDER = ['classic', 'mint', 'sakura', 'stealth', 'wood', 'neon', 'gold', 'cosmo'];
 
   // ---------- ズレモン（敵） ----------
   // w,h: 大きさ(cm) / reach: 攻撃が届く距離 / weak: 急所（ox: 中心からのずれ cm, oy: 高さの割合, r: 半径 cm）
@@ -74,19 +113,23 @@
     spring: { name: 'バネット', hp: 50, w: 30, h: 42, speed: 9, beh: 'spring', amp: 45, freq: 2.2, reach: 6, atk: 12, windup: 0.6, cool: 1.3, weak: [{ ox: 0, oy: 0.62, r: 5 }], score: 240, color: '#D6A21E', desc: 'びよんびよん前後する。往復の端で止まる一瞬をねらえ。' },
     splitter: { name: 'ワレスライム', hp: 50, w: 44, h: 34, speed: 16, beh: 'walk', reach: 6, atk: 10, windup: 0.8, cool: 1.3, split: 'mini', weak: [{ ox: 0, oy: 0.5, r: 5 }], score: 200, color: '#9B6BD6', desc: '倒すと2匹に分裂する。' },
     mini: { name: 'コズレ', hp: 14, w: 18, h: 16, speed: 34, beh: 'walk', reach: 5, atk: 5, windup: 0.5, cool: 1.0, weak: [{ ox: 0, oy: 0.5, r: 4 }], score: 60, color: '#B794E6', desc: '分裂した小さいズレモン。すばやい。' },
+    ukisura: { name: 'ウキスライム', hp: 40, w: 32, h: 26, fly: { y: 58, amp: 28 }, speed: 18, beh: 'fly', reach: 34, atk: 10, windup: 0.7, cool: 1.6, weak: [{ ox: 0, oy: 0.5, r: 5 }], score: 220, color: '#B58CFF', desc: '無重力でふわふわ上下する。高さが変わるとナナメの長さも変わる。低いところに来た瞬間をねらえ。' },
+    drone: { name: '測量ドローン', hp: 44, w: 36, h: 18, fly: { y: 72, amp: 6 }, speed: 30, beh: 'drone', hold: [105, 150], shotCd: 3.4, projDmg: 10, reach: 34, atk: 10, windup: 0.6, cool: 1.4, weak: [{ ox: 0, oy: 0.5, r: 5 }], score: 260, color: '#5AD1E6', desc: '遠くから赤いレーザーで撃ってくる（打ち返せない）。ガードで防いで、ナナメの長さで撃ち落とせ。' },
     // ---- ボス ----
     kingbox: { boss: true, name: 'キングダンボール', hp: 620, w: 100, h: 118, speed: 7, beh: 'kingbox', reach: 8, atk: 22, windup: 1.1, cool: 2.0, kbRes: 0.88, weak: [{ ox: 0, oy: 1.0, r: 7, open: true }], score: 3000, color: '#B8834A', desc: '工房の主。フタが開いた時だけ急所が見える。手下を呼ぶ。' },
     nogisu: { boss: true, name: 'ノギス将軍', hp: 950, w: 70, h: 130, speed: 70, beh: 'nogisu', reach: 10, atk: 20, windup: 0.9, cool: 1.4, kbRes: 0.8, margin: 22, react: 0.6, clampReach: 150, weak: [{ ox: 14, oy: 0.72, r: 4 }], score: 5000, color: '#A9B4C2', desc: 'すべてを測る将軍。間合いを読み、遠くからアゴではさみに来る。アゴが開いた瞬間がチャンス。' },
-    genki: { boss: true, name: 'メートル原器', hp: 1500, w: 56, h: 150, speed: 30, beh: 'genki', reach: 10, atk: 24, windup: 1.0, cool: 1.6, kbRes: 0.9, weak: [{ ox: 0, oy: 0.6, r: 6 }], score: 8000, color: '#D9D4C7', desc: '世界の「1m」を決めていた原器。寸法を狂わせる最後の敵。' },
+    genki: { boss: true, name: 'メートル原器', hp: 1500, w: 56, h: 150, speed: 30, beh: 'genki', reach: 10, atk: 24, windup: 1.0, cool: 1.6, kbRes: 0.9, weak: [{ ox: 0, oy: 0.6, r: 6 }], score: 8000, color: '#D9D4C7', desc: '世界の「1m」を決めていた原器。寸法を狂わせる第3章の主。' },
+    zeroking: { boss: true, name: 'ゼロテン大王', hp: 1900, w: 64, h: 140, speed: 26, beh: 'zeroking', reach: 10, atk: 24, windup: 0.95, cool: 1.5, kbRes: 0.85, weak: [{ ox: 0, oy: 0.55, r: 6 }], score: 12000, color: '#7A5CFF', desc: 'メジャーの「0」をずらしてくる宇宙の支配者。表示の数字ではなく、床の着地点と「あと何cm」を信じろ。' },
   };
 
   // ---------- ステージ ----------
   // waves: [{ msg?, list: [[敵, 出現秒, {x, still}]] }]
   const W = (list, msg) => ({ list, msg });
   D.WORLDS = [
-    { name: '第1章 工房', sub: 'メジャーの基本をおぼえよう', bgm: 'w1' },
-    { name: '第2章 建設現場', sub: '空・突進・飛び道具・間合い読み', bgm: 'w2' },
-    { name: '第3章 寸法の果て', sub: '狂った寸法を取り戻せ', bgm: 'w3' },
+    { name: '第1章 工房', sub: 'メジャーの基本をおぼえよう', bgm: 'w1', bg: 'workshop' },
+    { name: '第2章 建設現場', sub: '空・突進・飛び道具・間合い読み', bgm: 'w2', bg: 'site' },
+    { name: '第3章 寸法の果て', sub: '狂った寸法を取り戻せ', bgm: 'w3', bg: 'edge' },
+    { name: '第4章 宇宙ステーション', sub: '無重力・送風口・低い通路・スロープ', bgm: 'w4', bg: 'space' },
   ];
   D.STAGES = [
     { id: '1-1', world: 0, name: 'はじめての計測', reward: 60, par: 90, waves: [
@@ -160,10 +203,35 @@
       W([['ninja', 0], ['turtle', 1], ['bomb', 2.5], ['healer', 3], ['knight', 4.5]]),
       W([['splitter', 0], ['ninja', 1.5], ['hound', 3], ['fly', 3.5], ['thrower', 5], ['box', 6]]),
     ], missions: [{ t: 'perfect', n: 6 }, { t: 'jg', n: 4 }, { t: 'dmg', max: 50 }] },
-    { id: '3-5', world: 2, name: 'FINAL メートル原器', reward: 600, par: 220, boss: true, waves: [
+    { id: '3-5', world: 2, name: 'BOSS メートル原器', reward: 600, par: 220, boss: true, waves: [
       W([['fly', 0], ['knight', 1], ['spring', 2.5], ['thrower', 4]]),
       W([['genki', 0]], 'メートル原器は寸法を狂わせる。床の数字が信じられなくなったら、自分の目を信じろ！'),
     ], missions: [{ t: 'perfect', n: 6 }, { t: 'combo', n: 12 }, { t: 'dmg', max: 60 }] },
+    // ---- 第4章：地形ギミック ----
+    { id: '4-1', world: 3, name: '無重力区画', reward: 320, par: 130, intro: true, env: { float: { amp: 7, freq: 0.75 } }, waves: [
+      W([['slime', 0, { x: 120, still: true }]], '無重力でメジャーの先端がふわふわ伸び縮みする！ 下の「今 +4cm」を見て、ズレが0に近い瞬間に振れ！'),
+      W([['ukisura', 0], ['slime', 1.5], ['hopper', 3]], 'ウキスライムは上下に漂う。低い位置に来た時がナナメの長さが短い。'),
+      W([['ukisura', 0], ['knight', 1], ['ukisura', 2.5], ['hound', 4]]),
+    ], missions: [{ t: 'perfect', n: 4 }, { t: 'zone', n: 1 }, { t: 'dmg', max: 40 }] },
+    { id: '4-2', world: 3, name: '送風ダクト', reward: 340, par: 130, intro: true, env: { wind: { max: 9, period: 4.5 } }, waves: [
+      W([['slime', 0, { x: 100, still: true }], ['slime', 0.3, { x: 135, still: true }]], '送風口の風で、先端が流される！ 画面上の「風 →+6cm」なら、その分だけ短く伸ばそう。'),
+      W([['drone', 0], ['slime', 1], ['hound', 2.5]], '測量ドローンのレーザーは打ち返せない。ガードで防いで、ナナメで撃ち落とせ。'),
+      W([['drone', 0], ['thrower', 1.5], ['ukisura', 3], ['knight', 4.5]]),
+    ], missions: [{ t: 'just', n: 10 }, { t: 'jg', n: 3 }, { t: 'avgErr', max: 6 }] },
+    { id: '4-3', world: 3, name: '低い通路', reward: 360, par: 140, intro: true, env: { ceiling: 112 }, waves: [
+      W([['box', 0, { x: 130, still: true }]], '天井が低くて、天井より長いメジャーは振りかぶれない（威力が落ちる）。先端で当てたら下ドラッグ（↓キー）でフック！ 引き寄せて短く斬れ！'),
+      W([['ninja', 0], ['slime', 1.5], ['thrower', 3]], 'フックで引き寄せた敵は少し気絶する。そのまま同じ長さで斬れば、また同じ場所に当たる！'),
+      W([['knight', 0], ['ninja', 1.5], ['healer', 2.5], ['turtle', 4]]),
+    ], missions: [{ t: 'hook', n: 5 }, { t: 'perfect', n: 4 }, { t: 'dmg', max: 45 }] },
+    { id: '4-4', world: 3, name: 'スロープ', reward: 380, par: 150, intro: true, env: { slope: { x0: 85, deg: 24 } }, waves: [
+      W([['slime', 0, { x: 135, still: true }]], '坂の床の目盛りは「床にそった長さ」。メジャーはまっすぐ届くから、坂の上では目盛りより少し短くていい！'),
+      W([['hopper', 0], ['box', 1], ['spring', 2.5], ['fly', 4]]),
+      W([['bomb', 0], ['splitter', 1], ['drone', 2.5], ['knight', 3.5], ['hound', 5]]),
+    ], missions: [{ t: 'perfect', n: 5 }, { t: 'zone', n: 1 }, { t: 'combo', n: 10 }] },
+    { id: '4-5', world: 3, name: 'FINAL ゼロテン大王', reward: 1000, par: 240, boss: true, env: {}, waves: [
+      W([['ukisura', 0], ['drone', 1], ['knight', 2.5], ['ninja', 4]]),
+      W([['zeroking', 0]], 'ゼロテン大王はメジャーの「0」をずらす！ 表示の数字はウソになる。床の着地点と「あと何cm」を信じろ！'),
+    ], missions: [{ t: 'perfect', n: 8 }, { t: 'hook', n: 3 }, { t: 'dmg', max: 70 }] },
   ];
   D.stageById = (id) => D.STAGES.find((s) => s.id === id);
 
@@ -180,6 +248,8 @@
       case 'avgErr': return `平均誤差 ${m.max}cm以下`;
       case 'jg': return `ジャストガード ${m.n}回以上`;
       case 'reflect': return `ネジ打ち返し ${m.n}回以上`;
+      case 'hook': return `フックで引き寄せ ${m.n}回以上`;
+      case 'zone': return `ゾーン突入 ${m.n}回以上`;
       default: return '';
     }
   };
@@ -196,6 +266,8 @@
       case 'avgErr': return r.avgErr != null && r.avgErr <= m.max;
       case 'jg': return s.jg >= m.n;
       case 'reflect': return s.reflect >= m.n;
+      case 'hook': return s.hook >= m.n;
+      case 'zone': return s.zone >= m.n;
       default: return false;
     }
   };
@@ -208,6 +280,9 @@
     heavy: { name: '重いメジャー', desc: '振りが遅いが、威力1.3倍。' },
     glass: { name: 'ガラスの体', desc: 'HPが半分。かわりにスコア1.5倍。' },
     giant: { name: '巨大化', desc: '敵も急所も大きくなる。' },
+    wind: { name: '強風', desc: '風で先端が流される。風の数字を読んで補正！', env: { wind: { max: 8, period: 5 } } },
+    ceiling: { name: '低い天井', desc: '天井が低くて長いメジャーは振りかぶれない。フックを使え！', env: { ceiling: 135 } },
+    float: { name: '無重力', desc: '先端がふわふわ伸び縮みする。タイミングが命！', env: { float: { amp: 6, freq: 0.8 } } },
   };
   D.MOD_ORDER = Object.keys(D.MODS);
 
@@ -244,6 +319,12 @@
     { id: 'daily7', name: '毎日測定', desc: '今日の測定を7日連続', test: (s) => s.daily.streak >= 7 },
     { id: 'endless10', name: '無限の間合い', desc: '無限道場で10ウェーブ到達', test: (s) => s.endlessWave >= 10 },
     { id: 'collector', name: 'メジャーコレクター', desc: 'メジャーをすべて集める', test: (s) => D.TAPE_ORDER.every((k) => s.tapes[k]) },
+    { id: 'boss4', name: 'ゼロ点回復', desc: 'ゼロテン大王を倒す', test: (s) => !!s.cleared['4-5'] },
+    { id: 'hook20', name: '引っかけ名人', desc: 'フックで通算20回引き寄せる', test: (s) => (s.total.hook || 0) >= 20 },
+    { id: 'zone1', name: 'ゾーン突入', desc: 'ピッタリ3連続でゾーンに入る', test: (s) => (s.total.zone || 0) >= 1 },
+    { id: 'zone10', name: '没頭の境地', desc: 'ゾーン通算10回', test: (s) => (s.total.zone || 0) >= 10 },
+    { id: 'maxed', name: '改造の鬼', desc: 'メジャー1本をすべて最大まで強化', test: (s) => Object.values(s.upg || {}).some((u) => u.reach >= 3 && u.speed >= 3 && u.power >= 3) },
+    { id: 'perks', name: '刻印師', desc: '刻印を4つ集める', test: (s) => Object.keys(s.perks || {}).length >= 4 },
   ];
 
   D.TIPS = [
@@ -255,6 +336,10 @@
     '空中の敵は「ナナメの長さ」。三平方の定理が武器になる。',
     '結果画面の「クセ診断」で、短めに振りがちか長めに振りがちかがわかる。',
     '「今日の測定」は毎日ちがう敵とメジャー。結果をシェアして友だちと勝負！',
+    '先端で当てた直後に下ドラッグ（↓キー）でフック。敵を引き寄せて、盾もはがせる。',
+    'ピッタリ3連続でゾーン突入。敵がゆっくりになって、スコア2倍！',
+    '刻印は2つまで装備できる（4-5クリアで3つ）。ショップの「刻印」から。',
+    '風の日は「風 →+5cm」なら5cm短く。坂の上は床の目盛りより少し短く。',
   ];
 
   MB.DATA = D;

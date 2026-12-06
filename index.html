@@ -79,6 +79,7 @@
       <div class="enemy-row" id="prepEnemies"></div>
       <h4 class="sec" id="prepTapeHead">使うメジャー</h4>
       <div class="tape-pick" id="prepTapes"></div>
+      <div class="prep-perks" id="prepPerks"></div>
       <button class="btn primary big wide" id="btnStart">出撃！</button>
     </div>
   </section>
@@ -87,7 +88,7 @@
   <section id="scr-shop" class="screen">
     <header class="bar"><button class="back" data-back>‹ もどる</button><h2>メジャー</h2><span class="coin" data-coins>0</span></header>
     <div class="sheet">
-      <div class="tabs" role="tablist"><button class="tab on" data-shoptab="tapes">メジャー</button><button class="tab" data-shoptab="skins">着せ替え</button></div>
+      <div class="tabs" role="tablist"><button class="tab on" data-shoptab="tapes">メジャー</button><button class="tab" data-shoptab="upg">強化</button><button class="tab" data-shoptab="perks">刻印</button><button class="tab" data-shoptab="skins">着せ替え</button></div>
       <div id="shopList" class="shop-list"></div>
     </div>
   </section>
@@ -140,10 +141,14 @@
           <li><b>集中</b>：ドラッグ中は時間がゆっくり。ゲージを使い切ると普通の速さに戻る。</li>
           <li><b>空中の敵</b>：届く長さは「ナナメの長さ」。横80cm・高さ60cmなら100cm。</li>
           <li><b>必殺</b>：急所やピッタリ、ジャストガードでゲージがたまる。メジャーごとに技がちがう。</li>
+          <li><b>フック</b>：当てた直後に<b>下へ払う</b>（↓キー）と、敵を引き寄せて気絶させる。盾もはがせる。遠い敵は「先端で触って、引く」。</li>
+          <li><b>ゾーン</b>：ピッタリ3連続でゾーン突入。スコア2倍・敵がゆっくり。</li>
+          <li><b>地形</b>：低い天井・風・スロープ・無重力では「目盛り」と「当たる長さ」がずれる。表示の数字を読んで補正しよう。</li>
+          <li><b>強化と刻印</b>：ショップでメジャーを強化したり、刻印（特性）を装備できる。</li>
           <li><b>クセ診断</b>：結果画面で「短めに振りがち」などの傾向がわかる。次の挑戦で何cm直せばいいかが見える。</li>
         </ul>
       </div>
-      <div class="keys card"><h3>キー操作</h3><p>↑↓ / W S / ホイール：長さ（Shiftで細かく）　スペース / J / クリック：斬る　K / 右クリック：ガード　E：必殺　F：倍速　P / Esc：一時停止</p></div>
+      <div class="keys card"><h3>キー操作</h3><p>↑↓ / W S / ホイール：長さ（Shiftで細かく）　スペース / J / クリック：斬る　K / 右クリック：ガード　当てた直後に↓：フック　E：必殺　F：倍速　P / Esc：一時停止</p></div>
     </div>
   </section>
 

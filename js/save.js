@@ -12,13 +12,16 @@
     equip: 'std',
     skins: { classic: true },
     skin: 'classic',
+    upg: {},          // tapeId → { reach, speed, power }（0..3）
+    perks: {},        // 持っている刻印
+    perkEq: [],       // 装備中の刻印（2つ。4-5 クリアで3つ）
     ach: {},
     title: '',
     seenEnemies: {},
     endlessBest: 0,
     endlessWave: 0,
     daily: { date: '', best: 0, streak: 0, last: '', plays: 0 },
-    total: { swings: 0, perfect: 0, just: 0, jg: 0, reflect: 0, buckle: 0, kills: 0, bestCombo: 0, perfectLong: false, perfectShort: false, noDamageClear: false, godEye: false, plays: 0 },
+    total: { swings: 0, perfect: 0, just: 0, jg: 0, reflect: 0, buckle: 0, kills: 0, hook: 0, zone: 0, bestCombo: 0, perfectLong: false, perfectShort: false, noDamageClear: false, godEye: false, plays: 0 },
     settings: { se: 0.8, bgm: 0.55, vib: true, sens: 1, swingMode: 'tap', guide: false, lefty: false, reduce: false, focus: true, speed: 1 },
   });
   const S = { data: defaults(), ok: true };

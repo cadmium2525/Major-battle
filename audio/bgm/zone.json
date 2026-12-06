@@ -1,0 +1,277 @@
+{
+ "name": "ZONE！",
+ "bpm": 140,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 8,
+ "key": "E minor",
+ "style": "edm",
+ "seed": 7,
+ "loop": true,
+ "tail": 0,
+ "chords": [
+  [
+   0,
+   "Em"
+  ],
+  [
+   4,
+   "Bm"
+  ],
+  [
+   8,
+   "C"
+  ],
+  [
+   12,
+   "D"
+  ],
+  [
+   16,
+   "Em"
+  ],
+  [
+   20,
+   "C"
+  ],
+  [
+   24,
+   "G"
+  ],
+  [
+   28,
+   "D"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 16,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 16,
+   "len": 16,
+   "name": "B",
+   "label": "サビ"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 1.5,
+   "decay": 2.8
+  },
+  "delay": {
+   "time": "1/8d",
+   "feedback": 0.4
+  }
+ },
+ "master": {
+  "loudness": -14
+ },
+ "tracks": [
+  {
+   "id": "chords",
+   "name": "コード",
+   "inst": "supersaw",
+   "volume": -0.5,
+   "sends": {
+    "reverb": 0.25
+   },
+   "fx": [
+    {
+     "type": "pump",
+     "amount": 0.6,
+     "rate": "1/4",
+     "release": 0.55
+    }
+   ],
+   "clips": [
+    {
+     "at": 0,
+     "len": 16,
+     "gen": {
+      "type": "chords",
+      "style": "stab",
+      "register": 62,
+      "vel": 0.65,
+      "seed": 7001
+     }
+    },
+    {
+     "at": 16,
+     "len": 16,
+     "gen": {
+      "type": "chords",
+      "style": "whole",
+      "register": 62,
+      "vel": 0.65,
+      "voicing": "open",
+      "seed": 7002
+     }
+    }
+   ]
+  },
+  {
+   "id": "arp",
+   "name": "アルペジオ",
+   "inst": "pluck",
+   "volume": -1,
+   "pan": 0.15,
+   "sends": {
+    "reverb": 0.2,
+    "delay": 0.25
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 16,
+     "gen": {
+      "type": "arp",
+      "pattern": "up",
+      "rate": "1/16",
+      "octaves": 2,
+      "register": 69,
+      "gate": 0.6,
+      "vel": 0.5,
+      "seed": 7011
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "リード",
+   "inst": "sawlead",
+   "volume": 1,
+   "sends": {
+    "reverb": 0.2,
+    "delay": 0.2
+   },
+   "clips": [
+    {
+     "at": 16,
+     "len": 16,
+     "gen": {
+      "type": "melody",
+      "density": 0.6,
+      "lo": 67,
+      "hi": 86,
+      "scale": "penta",
+      "seed": 3289
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "ベース",
+   "inst": "synthbass",
+   "volume": 3.5,
+   "fx": [
+    {
+     "type": "pump",
+     "amount": 0.5,
+     "rate": "1/4",
+     "release": 0.45
+    }
+   ],
+   "clips": [
+    {
+     "at": 0,
+     "len": 16,
+     "gen": {
+      "type": "bass",
+      "style": "offbeat",
+      "lo": 33,
+      "hi": 50,
+      "seed": 7031
+     }
+    },
+    {
+     "at": 16,
+     "len": 16,
+     "gen": {
+      "type": "bass",
+      "style": "octave",
+      "lo": 33,
+      "hi": 50,
+      "seed": 7032
+     }
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "ドラム",
+   "type": "drums",
+   "kit": "house",
+   "volume": 2.5,
+   "sends": {
+    "reverb": 0.05
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 16,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "house",
+      "seed": 7041,
+      "intensity": 0.74
+     }
+    },
+    {
+     "at": 16,
+     "len": 16,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "house",
+      "seed": 7042,
+      "intensity": 1,
+      "crash": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "fx",
+   "name": "効果音",
+   "type": "sfx",
+   "volume": -6,
+   "sends": {
+    "reverb": 0.2
+   },
+   "clips": [
+    {
+     "at": 8.51,
+     "sfx": {
+      "preset": "riser",
+      "length": 1.5
+     },
+     "gain": -6
+    },
+    {
+     "at": 16,
+     "sfx": {
+      "preset": "impact"
+     },
+     "gain": -6
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "edm",
+  "seed": 7,
+  "key": "E minor",
+  "energy": 1,
+  "bpm": 140,
+  "loop": true
+ }
+}
