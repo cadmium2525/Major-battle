@@ -1078,7 +1078,7 @@
     const e = { id, def, w: def.w, h: def.h, state: 'walk', t: 0, st: 0, hopY: 0, flapOpen: false, shieldHp: def.shield ? def.shield.hp : 0, jaw: 0, phase: 1, x: 0 };
     const save = v;
     v = { ...v, u: k };
-    (SPR[id] || SPR.slime)(ctx, e, S0 / 2, S0 * 0.88 - (def.fly ? -def.h * k * 0.5 : 0), def.w * k, def.h * k, def.color, 0, k);
+    (SPR[id] || SPR.slime)(ctx, e, S0 / 2, def.fly ? S0 * 0.8 : S0 * 0.88, def.w * k, def.h * k, def.color, 0, k);
     v = save;
   };
 
