@@ -31,8 +31,9 @@
     $('#titleName').textContent = sd().title ? `称号「${sd().title}」` : '';
     const today = U.dateKey();
     $('#dailyBadge').textContent = sd().daily.date === today ? '' : 'NEW';
-    $('#btnEndless').disabled = !sd().cleared['1-5'];
-    $('#btnEndless').title = sd().cleared['1-5'] ? '' : '1-5 をクリアで解放';
+    const endlessOpen = !!sd().cleared['1-5'];
+    $('#btnEndless').disabled = !endlessOpen;
+    $('#btnEndless').innerHTML = endlessOpen ? '無限道場' : '無限道場<small class="lock">1-5 クリアで解放</small>';
   }
   UI.refreshCoins = refreshCoins;
   function modal(id, on) { $('#scr-' + id).classList.toggle('show', on); }

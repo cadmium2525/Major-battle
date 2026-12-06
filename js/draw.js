@@ -950,15 +950,18 @@
         for (let c = Math.floor(L - (mid - top) / pxPerCm) - 1; c <= L + (bot - mid) / pxPerCm + 1; c++) {
           if (c < 0) continue;
           const yy = mid + (L - c) * pxPerCm;
-          const lw = c % 10 === 0 ? ww * 0.7 : c % 5 === 0 ? ww * 0.45 : ww * 0.25;
+          // 目盛りは左から、数字は右寄せ（線と数字が重ならないように）
+          const lw = c % 10 === 0 ? ww * 0.46 : c % 5 === 0 ? ww * 0.3 : ww * 0.17;
           ctx.fillStyle = c % 10 === 0 ? '#FFD21F' : '#6B6B76';
-          ctx.fillRect(cx - lw / 2, yy, lw, c % 10 === 0 ? 2 : 1);
-          if (c % 10 === 0) text(ctx, String(c), cx + ww * 0.42, yy - 6, 9, '#8A8A96', { align: 'right', font: FONT_R, weight: 800 });
+          ctx.fillRect(x0 + 6, yy - (c % 10 === 0 ? 1 : 0.5), lw, c % 10 === 0 ? 2 : 1);
+          if (c % 10 === 0) text(ctx, String(c), x0 + ww - 6, yy, 10, '#B4B4BE', { align: 'right', font: FONT_R, weight: 800 });
         }
         const g = ctx.createLinearGradient(0, top, 0, bot);
         g.addColorStop(0, 'rgba(24,24,28,1)'); g.addColorStop(0.25, 'rgba(24,24,28,0)'); g.addColorStop(0.75, 'rgba(24,24,28,0)'); g.addColorStop(1, 'rgba(24,24,28,1)');
         ctx.fillStyle = g; ctx.fillRect(x0, top, ww, bot - top);
-        ctx.fillStyle = '#E8322B'; ctx.fillRect(x0, mid - 1, ww, 2);
+        ctx.fillStyle = '#E8322B';
+        ctx.fillRect(x0, mid - 1, ww * 0.6, 2);
+        ctx.beginPath(); ctx.moveTo(x0, mid - 6); ctx.lineTo(x0 + 7, mid); ctx.lineTo(x0, mid + 6); ctx.closePath(); ctx.fill();
         ctx.restore();
         text(ctx, '▲ のばす', cx, top - 8, 11, '#8A8A96', { font: FONT_R, weight: 800 });
         text(ctx, '▼ ちぢめる', cx, bot + 12, 11, '#8A8A96', { font: FONT_R, weight: 800 });
@@ -977,7 +980,7 @@
     else if (S < b.tape.maxLen) sub = `限界 ${S}cm`;
     else sub = b.tape.whip ? '布：折れない（±3cmブレ）' : '折れない';
     if (b.lockon > 0) sub = `ロックオン 残り${b.lockon}回`;
-    text(ctx, sub, cx, cy + big * 0.62, 12, over ? '#FF8A7A' : '#9A9AA6', { font: FONT_R, weight: 800 });
+    text(ctx, sub, cx, cy + big * 0.74, 12, over ? '#FF8A7A' : '#9A9AA6', { font: FONT_R, weight: 800 });
     // 集中ゲージ
     const fw = 110, fx0 = cx - fw / 2, fy0 = cy - big * 0.62 - 6;
     ctx.fillStyle = '#2C2C34'; rr(ctx, fx0, fy0, fw, 5, 3); ctx.fill();
