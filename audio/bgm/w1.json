@@ -1,0 +1,266 @@
+{
+ "name": "第1章 工房のリズム",
+ "bpm": 140,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 16,
+ "key": "C major",
+ "style": "8bit",
+ "seed": 3,
+ "loop": true,
+ "tail": 0,
+ "chords": [
+  [
+   0,
+   "C"
+  ],
+  [
+   4,
+   "G"
+  ],
+  [
+   8,
+   "Am"
+  ],
+  [
+   12,
+   "F"
+  ],
+  [
+   16,
+   "C"
+  ],
+  [
+   20,
+   "G"
+  ],
+  [
+   24,
+   "Am"
+  ],
+  [
+   28,
+   "F"
+  ],
+  [
+   32,
+   "Am"
+  ],
+  [
+   36,
+   "F"
+  ],
+  [
+   40,
+   "G"
+  ],
+  [
+   44,
+   "C"
+  ],
+  [
+   48,
+   "Am"
+  ],
+  [
+   52,
+   "F"
+  ],
+  [
+   56,
+   "G"
+  ],
+  [
+   60,
+   "C"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 32,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 32,
+   "len": 32,
+   "name": "B",
+   "label": "サビ"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 0.8,
+   "decay": 1.2
+  }
+ },
+ "master": {
+  "loudness": -14
+ },
+ "tracks": [
+  {
+   "id": "arp",
+   "name": "アルペジオ",
+   "inst": "squarelead",
+   "volume": 4.5,
+   "pan": -0.2,
+   "sends": {
+    "reverb": 0.05
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "arp",
+      "pattern": "up",
+      "rate": "1/16",
+      "octaves": 2,
+      "register": 62,
+      "gate": 0.5,
+      "vel": 0.5,
+      "maxNotes": 3,
+      "seed": 3001
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "arp",
+      "pattern": "up",
+      "rate": "1/16",
+      "octaves": 2,
+      "register": 62,
+      "gate": 0.5,
+      "vel": 0.5,
+      "maxNotes": 3,
+      "seed": 3002
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "メロディ",
+   "inst": "chip",
+   "volume": 0,
+   "pan": 0.1,
+   "sends": {
+    "reverb": 0.08,
+    "delay": 0.12
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.7,
+      "lo": 67,
+      "hi": 88,
+      "scale": "penta",
+      "pickup": 0.7,
+      "leap": 0.3,
+      "seed": 4393
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.8,
+      "lo": 67,
+      "hi": 88,
+      "scale": "penta",
+      "pickup": 0.7,
+      "leap": 0.3,
+      "seed": 4349
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "ベース",
+   "inst": "fmbass",
+   "volume": -1,
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 33,
+      "hi": 52,
+      "seed": 3021
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "octave",
+      "lo": 33,
+      "hi": 52,
+      "seed": 3022
+     }
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "ドラム",
+   "type": "drums",
+   "kit": "808",
+   "volume": -1,
+   "fx": [
+    {
+     "type": "crush",
+     "bits": 8,
+     "rate": 3,
+     "mix": 0.5
+    }
+   ],
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "pop",
+      "seed": 3031,
+      "intensity": 0.5
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "pop",
+      "seed": 3032,
+      "intensity": 0.85,
+      "crash": true
+     }
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "8bit",
+  "seed": 3,
+  "key": "C major",
+  "energy": 0.6,
+  "bpm": 140,
+  "loop": true
+ }
+}

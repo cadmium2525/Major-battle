@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>メジャーバトル</title>
+<meta name="description" content="メジャーを引っぱって、斬る。ピッタリの長さで敵を断つ、1cmに燃える測定アクション。">
+<meta name="theme-color" content="#FFD21F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="メジャーバトル">
+<meta property="og:description" content="あと1cm…！ メジャーを伸ばして斬る、ピッタリ測定アクション。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="stage" aria-label="バトル画面"></canvas>
+
+  <!-- バトル中の表示 -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hp"><div class="hp-label">HP</div><div class="hp-bar"><i id="hpFill"></i></div><b id="hpNum">100</b></div>
+      <div class="score"><span id="scoreNum">0</span><small id="waveNum">WAVE 1</small></div>
+      <button id="btnPause" class="icon-btn" aria-label="一時停止"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+    </div>
+    <div id="combo" class="combo hidden"><b id="comboNum">0</b><span>COMBO</span></div>
+    <div id="coach" class="coach hidden"><div class="coach-face" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="22" r="14" fill="#FFD7B0" stroke="#1B1B1F" stroke-width="2"/><path d="M6 20a14 14 0 0 1 28 0z" fill="#fff" stroke="#1B1B1F" stroke-width="2"/><rect x="4" y="18" width="32" height="4" rx="2" fill="#fff" stroke="#1B1B1F" stroke-width="2"/><circle cx="15" cy="25" r="1.8" fill="#1B1B1F"/><circle cx="25" cy="25" r="1.8" fill="#1B1B1F"/><path d="M15 30q5 4 10 0" stroke="#1B1B1F" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div><p id="coachText"></p></div>
+    <button id="btnGuard" class="pad-btn guard" aria-label="ガード（K / 右クリック）"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><span>ガード</span></button>
+    <button id="btnSwing" class="pad-btn swing" aria-label="斬る（スペース）"><svg viewBox="0 0 24 24"><path d="M4 20L18 6l2 2L6 22H4zM16 4l4 4 2-2-4-4z"/></svg><span>斬る</span></button>
+    <button id="btnSpecial" class="pad-btn special" aria-label="必殺（E）" style="--g:0"><span class="sp-ring"></span><span class="sp-txt">必殺</span></button>
+  </div>
+
+  <!-- タイトル -->
+  <section id="scr-title" class="screen show">
+    <div class="title-wrap">
+      <h1 class="logo"><span class="logo-a">メジャー</span><span class="logo-b">バトル</span><span class="logo-tape" aria-hidden="true"></span></h1>
+      <p class="catch">あと<b>1cm</b>…！ 伸ばして、斬る。</p>
+      <nav class="menu">
+        <button class="btn primary big" data-go="stages">ストーリー</button>
+        <button class="btn big" data-go="daily">今日の測定<small id="dailyBadge"></small></button>
+        <button class="btn" data-go="endless" id="btnEndless">無限道場</button>
+        <div class="menu-row">
+          <button class="btn" data-go="shop">メジャー</button>
+          <button class="btn" data-go="book">図鑑・実績</button>
+        </div>
+        <div class="menu-row">
+          <button class="btn ghost" data-go="help">遊び方</button>
+          <button class="btn ghost" data-go="settings">設定</button>
+        </div>
+      </nav>
+      <div class="title-foot"><span class="coin" id="titleCoins">0</span><span id="titleName" class="tag"></span></div>
+    </div>
+  </section>
+
+  <!-- ステージ選択 -->
+  <section id="scr-stages" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>ストーリー</h2><span class="coin" data-coins>0</span></header>
+    <div class="sheet">
+      <div class="tabs" id="worldTabs" role="tablist"></div>
+      <p class="world-sub" id="worldSub"></p>
+      <div class="stage-list" id="stageList"></div>
+    </div>
+  </section>
+
+  <!-- 出撃前 -->
+  <section id="scr-prep" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2 id="prepTitle">出撃準備</h2><span class="coin" data-coins>0</span></header>
+    <div class="sheet">
+      <div class="prep-head"><div><p class="prep-sub" id="prepSub"></p><h3 id="prepName"></h3></div><div class="prep-best" id="prepBest"></div></div>
+      <div class="card" id="prepInfo"></div>
+      <h4 class="sec">出てくるズレモン</h4>
+      <div class="enemy-row" id="prepEnemies"></div>
+      <h4 class="sec" id="prepTapeHead">使うメジャー</h4>
+      <div class="tape-pick" id="prepTapes"></div>
+      <button class="btn primary big wide" id="btnStart">出撃！</button>
+    </div>
+  </section>
+
+  <!-- メジャー・着せ替え -->
+  <section id="scr-shop" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>メジャー</h2><span class="coin" data-coins>0</span></header>
+    <div class="sheet">
+      <div class="tabs" role="tablist"><button class="tab on" data-shoptab="tapes">メジャー</button><button class="tab" data-shoptab="skins">着せ替え</button></div>
+      <div id="shopList" class="shop-list"></div>
+    </div>
+  </section>
+
+  <!-- 図鑑・実績 -->
+  <section id="scr-book" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>図鑑・実績</h2><span class="coin" data-coins>0</span></header>
+    <div class="sheet">
+      <div class="tabs" role="tablist"><button class="tab on" data-booktab="enemies">ズレモン図鑑</button><button class="tab" data-booktab="ach">実績・称号</button><button class="tab" data-booktab="stats">記録</button></div>
+      <div id="bookList"></div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="scr-settings" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>設定</h2><span></span></header>
+    <div class="sheet narrow">
+      <label class="row"><span>効果音</span><input type="range" id="setSe" min="0" max="1" step="0.05"></label>
+      <label class="row"><span>BGM</span><input type="range" id="setBgm" min="0" max="1" step="0.05"></label>
+      <label class="row"><span>ドラッグ感度</span><input type="range" id="setSens" min="0.4" max="2" step="0.1"></label>
+      <label class="row"><span>振り方</span><select id="setSwing"><option value="tap">タップで振る（おすすめ）</option><option value="release">指を離したら振る</option></select></label>
+      <label class="row check"><span>集中スロー（ドラッグ中ゆっくり）</span><input type="checkbox" id="setFocus"></label>
+      <label class="row check"><span>着地ガイドを表示（かんたん）</span><input type="checkbox" id="setGuide"></label>
+      <label class="row check"><span>左利き配置</span><input type="checkbox" id="setLefty"></label>
+      <label class="row check"><span>振動</span><input type="checkbox" id="setVib"></label>
+      <label class="row check"><span>画面のゆれ・フラッシュをへらす</span><input type="checkbox" id="setReduce"></label>
+      <p class="note">データはこの端末のブラウザにだけ保存されます。</p>
+      <button class="btn danger" id="btnReset">データを消す</button>
+      <p class="credit">BGM・効果音：かなでる（mp4mp3）で作曲・音響デザイン<br>フォント：Dela Gothic One / M PLUS Rounded 1c（SIL OFL）</p>
+    </div>
+  </section>
+
+  <!-- 遊び方 -->
+  <section id="scr-help" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>遊び方</h2><span></span></header>
+    <div class="sheet narrow help">
+      <div class="how"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="0" y="56" width="120" height="14" fill="#FFD21F" stroke="#1B1B1F" stroke-width="2"/><rect x="14" y="8" width="7" height="48" fill="#FFD21F" stroke="#1B1B1F" stroke-width="2"/><path d="M40 30 l0-16 l-5 6 m5-6 l5 6" stroke="#E8322B" stroke-width="3" fill="none"/><path d="M40 40 l0 12 l-5-6 m5 6 l5-6" stroke="#1B1B1F" stroke-width="3" fill="none"/><rect x="74" y="34" width="26" height="22" rx="8" fill="#62C370" stroke="#1B1B1F" stroke-width="2"/><circle cx="87" cy="45" r="4" fill="#E8322B" stroke="#fff" stroke-width="1.5"/></svg>
+        <div><h3>1. 伸ばす</h3><p>画面を<b>上下にドラッグ</b>して、メジャーの長さを決める。PCは<b>↑↓キー</b>か<b>マウスホイール</b>（Shiftで1cmずつ）。</p></div></div>
+      <div class="how"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="0" y="56" width="120" height="14" fill="#FFD21F" stroke="#1B1B1F" stroke-width="2"/><path d="M18 56 A62 62 0 0 1 80 56" stroke="#1B1B1F" stroke-width="2" stroke-dasharray="4 4" fill="none"/><rect x="18" y="50" width="62" height="6" fill="#FFD21F" stroke="#1B1B1F" stroke-width="2"/><rect x="72" y="34" width="26" height="22" rx="8" fill="#62C370" stroke="#1B1B1F" stroke-width="2"/><text x="85" y="28" font-size="12" text-anchor="middle" font-weight="800" fill="#E8322B">!!</text></svg>
+        <div><h3>2. 斬る</h3><p><b>タップ</b>（スペース）で振り下ろす。先端が落ちる場所＝伸ばした長さ。<b>先端を敵に</b>当てよう。根元で叩くと弱い「腹打ち」。</p></div></div>
+      <div class="how"><svg viewBox="0 0 120 70" aria-hidden="true"><circle cx="60" cy="35" r="26" fill="#E8322B" stroke="#1B1B1F" stroke-width="2"/><circle cx="60" cy="35" r="17" fill="#fff"/><circle cx="60" cy="35" r="8" fill="#E8322B"/></svg>
+        <div><h3>3. ピッタリをねらう</h3><p>赤い<b>◎が急所</b>。急所に当てると2倍、誤差1.5cm以内の<b>ピッタリ</b>は3倍＆必殺ゲージ大幅アップ。外れたら「あと7cm」「5cm長い」と出るので、次の一振りで修正！</p></div></div>
+      <div class="how"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M60 8l26 9v18c0 15-11 26-26 31-15-5-26-16-26-31V17z" fill="#7FE0FF" stroke="#1B1B1F" stroke-width="2"/></svg>
+        <div><h3>4. 守る</h3><p>敵の頭に<b>「！」</b>が出たら攻撃の合図。<b>ガード</b>（Kキー・右クリック）で防ぐ。直前に押せば<b>ジャストガード</b>。力をためている敵を斬ると<b>カウンター</b>1.5倍。</p></div></div>
+      <div class="rules card">
+        <h3>戦略のコツ</h3>
+        <ul>
+          <li><b>長いほど強い</b>：威力は長さに比例。ただし振りが遅くなり、スキが増える。</li>
+          <li><b>限界に注意</b>：メジャーごとに「まっすぐ立てる限界」がある。超えると折れることも。少しだけ超えると「しなり」で威力アップの賭けにもなる。</li>
+          <li><b>集中</b>：ドラッグ中は時間がゆっくり。ゲージを使い切ると普通の速さに戻る。</li>
+          <li><b>空中の敵</b>：届く長さは「ナナメの長さ」。横80cm・高さ60cmなら100cm。</li>
+          <li><b>必殺</b>：急所やピッタリ、ジャストガードでゲージがたまる。メジャーごとに技がちがう。</li>
+          <li><b>クセ診断</b>：結果画面で「短めに振りがち」などの傾向がわかる。次の挑戦で何cm直せばいいかが見える。</li>
+        </ul>
+      </div>
+      <div class="keys card"><h3>キー操作</h3><p>↑↓ / W S / ホイール：長さ（Shiftで細かく）　スペース / J / クリック：斬る　K / 右クリック：ガード　E：必殺　P / Esc：一時停止</p></div>
+    </div>
+  </section>
+
+  <!-- 今日の測定 -->
+  <section id="scr-daily" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>今日の測定</h2><span class="coin" data-coins>0</span></header>
+    <div class="sheet narrow">
+      <div class="daily-card card">
+        <p class="daily-date" id="dailyDate"></p>
+        <h3>今日のお題</h3>
+        <dl class="daily-dl">
+          <dt>メジャー</dt><dd id="dailyTape"></dd>
+          <dt>変化</dt><dd id="dailyMod"></dd>
+        </dl>
+        <p class="note">世界中の全員が同じ敵・同じメジャー。結果をシェアして勝負しよう。</p>
+        <div class="daily-stats"><div><b id="dailyBest">0</b><span>今日のベスト</span></div><div><b id="dailyStreak">0</b><span>連続日数</span></div><div><b id="dailyPlays">0</b><span>挑戦回数</span></div></div>
+      </div>
+      <button class="btn primary big wide" id="btnDaily">測定開始！</button>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section id="scr-result" class="screen modal">
+    <div class="result card">
+      <div class="res-head"><h2 id="resTitle">クリア！</h2><p id="resSub"></p></div>
+      <div class="res-score"><span>SCORE</span><b id="resScore">0</b><em id="resNew" class="hidden">NEW RECORD</em></div>
+      <div class="res-stars" id="resStars"></div>
+      <ul class="res-missions" id="resMissions"></ul>
+      <div class="res-grid">
+        <div class="res-box"><h4>判定</h4><div id="resJudge"></div></div>
+        <div class="res-box"><h4>クセ診断</h4><div class="hist" id="resHist"></div><p id="resBias" class="bias"></p></div>
+      </div>
+      <div class="res-rank"><span>目測ランク</span><b id="resRank">—</b><small id="resAvg"></small></div>
+      <p class="res-coins" id="resCoins"></p>
+      <div class="res-btns">
+        <button class="btn primary big" id="btnRetry">もう一回</button>
+        <button class="btn" id="btnNext">次へ</button>
+        <button class="btn" id="btnShare">結果をシェア</button>
+        <button class="btn ghost" id="btnToMenu">メニュー</button>
+      </div>
+      <div class="share-box hidden" id="shareBox"><pre id="shareText"></pre><div class="share-btns"><button class="btn" id="btnCopy">コピー</button><a class="btn" id="shareX" target="_blank" rel="noopener">Xに投稿</a><a class="btn" id="shareLine" target="_blank" rel="noopener">LINEで送る</a></div></div>
+    </div>
+  </section>
+
+  <!-- 一時停止 -->
+  <section id="scr-pause" class="screen modal">
+    <div class="card pause">
+      <h2>一時停止</h2>
+      <button class="btn primary big wide" id="btnResume">つづける</button>
+      <button class="btn wide" id="btnRestart">やり直す</button>
+      <button class="btn wide" id="btnQuit">やめる</button>
+      <p class="tip" id="pauseTip"></p>
+    </div>
+  </section>
+
+  <!-- 確認 -->
+  <section id="scr-confirm" class="screen modal">
+    <div class="card pause"><h2 id="confirmText"></h2><button class="btn danger wide" id="btnConfirmYes">はい</button><button class="btn wide" id="btnConfirmNo">いいえ</button></div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+  <div id="rotateHint" class="hidden"></div>
+</div>
+<script src="js/util.js"></script>
+<script src="js/audio-manifest.js"></script>
+<script src="js/save.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/data.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+{
+ "name": "第2章 鉄骨ロック",
+ "bpm": 132,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 16,
+ "key": "E major",
+ "style": "rock",
+ "seed": 4,
+ "loop": true,
+ "tail": 0,
+ "chords": [
+  [
+   0,
+   "E"
+  ],
+  [
+   4,
+   "D"
+  ],
+  [
+   8,
+   "A"
+  ],
+  [
+   12,
+   "E"
+  ],
+  [
+   20,
+   "D"
+  ],
+  [
+   24,
+   "A"
+  ],
+  [
+   28,
+   "E"
+  ],
+  [
+   32,
+   "A"
+  ],
+  [
+   36,
+   "B"
+  ],
+  [
+   40,
+   "E"
+  ],
+  [
+   44,
+   "C#m"
+  ],
+  [
+   48,
+   "A"
+  ],
+  [
+   52,
+   "B"
+  ],
+  [
+   56,
+   "E"
+  ],
+  [
+   60,
+   "C#m"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 32,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 32,
+   "len": 32,
+   "name": "B",
+   "label": "サビ"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 1.2,
+   "decay": 2.2
+  }
+ },
+ "master": {
+  "loudness": -14
+ },
+ "tracks": [
+  {
+   "id": "guitar",
+   "name": "ギター（重ね録り）",
+   "inst": "crunchgtr",
+   "volume": -5.5,
+   "sends": {
+    "reverb": 0.1
+   },
+   "double": true,
+   "strum": 0.006,
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "strum",
+      "vel": 0.7,
+      "seed": 4001
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "strum",
+      "vel": 0.7,
+      "seed": 4002
+     }
+    }
+   ]
+  },
+  {
+   "id": "organ",
+   "name": "オルガン",
+   "inst": "organ",
+   "volume": -1.5,
+   "pan": 0.2,
+   "sends": {
+    "reverb": 0.15
+   },
+   "clips": [
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "register": 62,
+      "vel": 0.5,
+      "seed": 4012
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "リードギター",
+   "inst": "leadgtr",
+   "volume": -3,
+   "sends": {
+    "reverb": 0.12,
+    "delay": 0.1
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.4,
+      "lo": 62,
+      "hi": 82,
+      "scale": "penta",
+      "seed": 1735
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.55,
+      "lo": 62,
+      "hi": 82,
+      "scale": "penta",
+      "seed": 7823
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "ベース",
+   "inst": "rockbass",
+   "volume": -2.5,
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 28,
+      "hi": 47,
+      "seed": 4031
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 28,
+      "hi": 47,
+      "seed": 4032
+     }
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "ドラム",
+   "type": "drums",
+   "kit": "rock",
+   "volume": 1.5,
+   "sends": {
+    "reverb": 0.08
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "rock",
+      "seed": 4041,
+      "intensity": 0.5
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "rock",
+      "seed": 4042,
+      "intensity": 0.85,
+      "crash": true
+     }
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "rock",
+  "seed": 4,
+  "key": "E major",
+  "energy": 0.6,
+  "bpm": 132,
+  "loop": true
+ }
+}
