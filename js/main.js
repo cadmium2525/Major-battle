@@ -111,6 +111,23 @@
   }
   holdBtn(document.getElementById('btnSwing'), () => { if (inBattle()) MB.battle.swing(); });
   holdBtn(document.getElementById('btnGuard'), () => { if (inBattle()) MB.battle.guard(true); }, () => { if (MB.battle) MB.battle.guard(false); });
+  // 倍速（×1 → ×1.5 → ×2）
+  const SPEEDS = [1, 1.5, 2];
+  function showSpeed() {
+    const sp = S.data.settings.speed || 1;
+    const el = document.getElementById('btnSpeed');
+    el.textContent = '×' + sp;
+    el.classList.toggle('fast', sp > 1);
+  }
+  function cycleSpeed() {
+    const i = SPEEDS.indexOf(S.data.settings.speed || 1);
+    S.data.settings.speed = SPEEDS[(i + 1) % SPEEDS.length];
+    S.save();
+    showSpeed();
+    MB.Audio.play('ui');
+  }
+  document.getElementById('btnSpeed').addEventListener('click', cycleSpeed);
+  MB.showSpeed = showSpeed;
   holdBtn(document.getElementById('btnSpecial'), () => { if (inBattle()) MB.battle.special(); });
 
   // ---------- キーボード ----------
@@ -160,6 +177,9 @@
       case 'e': case 'E':
         b.special();
         break;
+      case 'f': case 'F':
+        cycleSpeed();
+        break;
     }
   });
   window.addEventListener('keyup', (ev) => {
@@ -206,7 +226,7 @@
     try {
       if (b) {
         keyRepeat(dt, shiftDown);
-        b.update(dt);
+        b.update(b.mode === 'demo' ? dt : dt * (S.data.settings.speed || 1));
       }
       MB.Draw.render(ctx, b);
       UI.tick();
@@ -223,6 +243,7 @@
     resize();
     window.addEventListener('resize', resize);
     window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+    showSpeed();
     UI.startDemo();
     UI.show('title');
     requestAnimationFrame(frame);

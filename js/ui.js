@@ -271,6 +271,7 @@
   function applySettings() {
     document.body.classList.toggle('lefty', sd().settings.lefty);
     MB.Audio.applyVolumes();
+    if (MB.showSpeed) MB.showSpeed();
   }
   UI.applySettings = applySettings;
 
