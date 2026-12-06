@@ -220,13 +220,27 @@
       if (this.ended || this.paused || this.gauge < 100 || this.sp) return false;
       if (!(this.p.state === 'idle' || this.p.state === 'recover')) return false;
       this.gauge = 0;
-      this.p.guard = false;
-      const k = this.tape.special;
+      const p = this.p;
+      p.guard = false;
+      p.state = 'idle';
+      p.swing = null;
+      this.bufferedSwing = false;
       this.sfx('special');
-      this.fx.special = 1.2;
-      this.fx.banner = { text: this.tape.sp, t: 0, life: 1.4, special: true };
-      this.hitstop(0.12);
+      this.vib(30);
       this.emit('special');
+      // カットイン（この間は時間が止まる）→ 終わったら技が出る
+      const life = this.bot ? 0 : MB.Save.data.settings.reduce ? 0.8 : 1.15;
+      if (life > 0) {
+        this.sp = { kind: 'cutin' };
+        this.fx.cutin = { t: 0, life, tapeId: this.tapeId, name: this.tape.sp, tape: this.tape.name, seed: Math.random() * 1000 };
+      } else this.startSpecial();
+      return true;
+    }
+    startSpecial() {
+      const k = this.tape.special;
+      this.sp = null;
+      this.fx.special = 1.2;
+      this.hitstop(0.06);
       if (k === 'issen') {
         this.sp = { kind: 'issen', t: 0, T: 0.6, done: false, prevL: this.p.L };
         this.p.state = 'special';
@@ -244,7 +258,6 @@
         this.sfx('timestop');
         this.timeStop = 5;
       }
-      return true;
     }
     rendaNext() {
       const sp = this.sp;
@@ -663,6 +676,13 @@
       if (fx.banner) { fx.banner.t += dtReal; if (fx.banner.t > fx.banner.life) fx.banner = null; }
       if (this.coach) { this.coach.t += dtReal; if (this.coach.t > this.coach.life) this.coach = null; }
       this.updatePops(dtReal);
+      if (fx.cutin) {
+        const c = fx.cutin;
+        c.t += dtReal;
+        if (!c.hit && c.t > 0.14) { c.hit = true; this.sfx('swingHeavy'); this.shake(8); }
+        if (c.t >= c.life) { fx.cutin = null; this.startSpecial(); }
+        return;
+      }
       if (fx.hitstop > 0) { fx.hitstop -= dtReal; return; }
       // 集中（ドラッグ中はスロー）
       const wantFocus = MB.Save.data.settings.focus && !this.bot && !this.ended && (this.adjusting || this.realT - this.lastAdjustAt < 0.18) && this.canAdjust();

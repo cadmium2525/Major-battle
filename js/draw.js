@@ -1016,6 +1016,189 @@
     }
   }
 
+  // ================= 必殺カットイン =================
+  const CUTIN_COL = {
+    std: ['#F0473F', '#7A0F0B', '#FFE58A'],
+    pocket: ['#22B89B', '#0A4A3F', '#FFE58A'],
+    cloth: ['#F2709F', '#6E1A40', '#FFF3B0'],
+    pro: ['#4A4B57', '#111114', '#FFD21F'],
+    laser: ['#1E86A8', '#06182A', '#7FF3FF'],
+    gold: ['#B8800C', '#3A2600', '#FFF6C8'],
+  };
+  // 気合いの顔アップ（原点＝胸の下の中央、s＝絵の高さ）
+  function drawPortrait(ctx, s, t, tapeId) {
+    const col = CUTIN_COL[tapeId] || CUTIN_COL.std;
+    const lw = Math.max(2.5, s * 0.016);
+    const ol = () => { ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.stroke(); };
+    // 肩と作業ベスト
+    ctx.fillStyle = '#FF8A1F';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.46, 0);
+    ctx.quadraticCurveTo(-s * 0.44, -s * 0.36, -s * 0.12, -s * 0.4);
+    ctx.lineTo(s * 0.12, -s * 0.4);
+    ctx.quadraticCurveTo(s * 0.44, -s * 0.36, s * 0.46, 0);
+    ctx.closePath(); ctx.fill(); ol();
+    ctx.fillStyle = '#E9F7F7';
+    ctx.fillRect(-s * 0.43, -s * 0.2, s * 0.86, s * 0.05);
+    ctx.fillStyle = '#FFD7B0';
+    ctx.fillRect(-s * 0.07, -s * 0.46, s * 0.14, s * 0.08);
+    // 頭
+    const hy = -s * 0.66, hr = s * 0.25;
+    ctx.fillStyle = '#FFD7B0';
+    ctx.beginPath(); ctx.arc(0, hy, hr, 0, 7); ctx.fill(); ol();
+    // 目（右＝敵のほうをにらむ）
+    for (const ex of [-0.02, 0.15]) {
+      const x = ex * s, y = hy + s * 0.02;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.ellipse(x, y, s * 0.055, s * 0.04, 0, 0, 7); ctx.fill();
+      ctx.lineWidth = lw * 0.8; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.beginPath(); ctx.arc(x + s * 0.02, y, s * 0.028, 0, 7); ctx.fill();
+      ctx.fillStyle = col[2];
+      ctx.beginPath(); ctx.arc(x + s * 0.027, y - s * 0.012, s * 0.009, 0, 7); ctx.fill();
+    }
+    // まゆ（つり上がり）
+    ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = s * 0.022;
+    ctx.beginPath(); ctx.moveTo(-s * 0.08, hy - s * 0.075); ctx.lineTo(s * 0.03, hy - s * 0.035); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s * 0.21, hy - s * 0.08); ctx.lineTo(s * 0.11, hy - s * 0.04); ctx.stroke();
+    // さけぶ口
+    const shout = 1 + Math.sin(t * 40) * 0.06;
+    ctx.fillStyle = '#8E1B17';
+    ctx.beginPath(); ctx.ellipse(s * 0.07, hy + s * 0.12, s * 0.06, s * 0.045 * shout, 0, 0, 7); ctx.fill();
+    ctx.lineWidth = lw * 0.8; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillRect(s * 0.03, hy + s * 0.085, s * 0.08, s * 0.016);
+    ctx.fillStyle = 'rgba(255,110,110,0.55)';
+    ctx.beginPath(); ctx.arc(-s * 0.1, hy + s * 0.08, s * 0.035, 0, 7); ctx.fill();
+    // ヘルメット
+    ctx.fillStyle = '#FFD21F';
+    ctx.beginPath(); ctx.arc(0, hy - s * 0.03, hr * 1.06, Math.PI * 1.03, Math.PI * 1.97); ctx.closePath(); ctx.fill(); ol();
+    rr(ctx, -hr * 1.08, hy - s * 0.07, hr * 2.5, s * 0.07, s * 0.03); ctx.fill(); ol();
+    ctx.fillStyle = '#E8322B';
+    rr(ctx, -s * 0.05, hy - hr * 1.02, s * 0.12, s * 0.08, s * 0.02); ctx.fill();
+    // メジャーのケースを突き出す手
+    const cx = s * 0.36, cy = -s * 0.24;
+    ctx.fillStyle = '#FFD7B0';
+    ctx.beginPath(); ctx.arc(cx - s * 0.06, cy + s * 0.05, s * 0.06, 0, 7); ctx.fill(); ol();
+    rr(ctx, cx - s * 0.08, cy - s * 0.12, s * 0.22, s * 0.2, s * 0.05);
+    ctx.fillStyle = col[0]; ctx.fill(); ol();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + s * 0.03, cy - s * 0.02, s * 0.045, 0, 7); ctx.fill();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(cx + s * 0.03, cy - s * 0.02, s * 0.018, 0, 7); ctx.fill();
+  }
+  function drawCutin(ctx, b) {
+    const c = b.fx.cutin;
+    if (!c) return;
+    const t = c.t, L = c.life;
+    const col = CUTIN_COL[c.tapeId] || CUTIN_COL.std;
+    const kIn = U.clamp(t / 0.16, 0, 1);
+    const kOut = U.clamp((t - (L - 0.18)) / 0.18, 0, 1);
+    const W = v.W;
+    const areaTop = v.top, areaBot = v.portrait ? v.ctrlTop : v.fy;
+    const cy = (areaTop + areaBot) / 2 + 10;
+    const bh = U.clamp((areaBot - areaTop) * (v.portrait ? 0.46 : 0.6), 110, 240);
+    ctx.save();
+    // 暗転
+    ctx.fillStyle = `rgba(8,8,12,${0.62 * Math.min(1, t / 0.08) * (1 - kOut)})`;
+    ctx.fillRect(0, 0, W, v.H);
+    // 帯（右から飛び込み、左へ抜ける）
+    const slide = (1 - U.easeOutCubic(kIn)) * W * 1.3 - U.easeInQuad(kOut) * W * 1.3;
+    ctx.translate(W / 2 + slide, cy);
+    ctx.rotate(-0.12);
+    const half = W * 0.9;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-half, -bh / 2, half * 2, bh); ctx.clip();
+    const g = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
+    g.addColorStop(0, col[0]); g.addColorStop(1, col[1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(-half, -bh / 2, half * 2, bh);
+    // 集中線（横に流れる）
+    let sd = c.seed;
+    const rnd = () => { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
+    for (let i = 0; i < 34; i++) {
+      const y = (rnd() - 0.5) * bh;
+      const len = 60 + rnd() * 220;
+      const sp = 1600 + rnd() * 1800;
+      const x = half - ((rnd() * half * 2 + t * sp) % (half * 2 + len));
+      ctx.fillStyle = `rgba(255,255,255,${0.12 + rnd() * 0.28})`;
+      ctx.fillRect(x, y, len, 1 + rnd() * 3);
+    }
+    // 走るメジャーの目盛り
+    const ty = bh * 0.2, th = bh * 0.16;
+    ctx.fillStyle = '#FFD21F';
+    ctx.fillRect(-half, ty, half * 2, th);
+    ctx.fillStyle = INK;
+    const off = (t * 900) % 40;
+    for (let x = -half - off; x < half; x += 4) {
+      const i = Math.round((x + off + half) / 4);
+      ctx.fillRect(x, ty, 1.5, i % 10 === 0 ? th * 0.7 : i % 5 === 0 ? th * 0.45 : th * 0.25);
+    }
+    ctx.restore();
+    // 帯のふち
+    ctx.fillStyle = col[2];
+    ctx.fillRect(-half, -bh / 2 - 5, half * 2, 5);
+    ctx.fillRect(-half, bh / 2, half * 2, 5);
+    ctx.fillStyle = INK;
+    ctx.fillRect(-half, -bh / 2 - 8, half * 2, 3);
+    ctx.fillRect(-half, bh / 2 + 5, half * 2, 3);
+    // 顔アップ（帯から上にはみ出す）
+    // 顔アップは左端で少し見切れるくらいに置き、残りを技名に使う
+    const ps = bh * (v.portrait ? 1.08 : 1.2);
+    const px = -W / 2 + Math.min(ps * 0.34, W * 0.2);
+    const pk = U.clamp((t - 0.05) / 0.16, 0, 1);
+    ctx.save();
+    ctx.translate(px - (1 - U.easeOutCubic(pk)) * 60, bh / 2 + 4);
+    drawPortrait(ctx, ps, t, c.tapeId);
+    ctx.restore();
+    // 技名
+    const tk = U.clamp((t - 0.12) / 0.14, 0, 1);
+    if (tk > 0) {
+      const x0 = px + ps * 0.52;
+      const room = W / 2 - 14 - x0;
+      const n = [...c.name].length;
+      const fs = Math.min(bh * 0.34, room / (n * 1.02), 64);
+      const sc = tk < 1 ? 2.2 - 1.2 * U.easeOutBack(tk) : 1 + Math.sin(t * 30) * 0.01;
+      const tx = x0 + room / 2, tyy = -bh * 0.06;
+      ctx.save();
+      ctx.translate(tx, tyy);
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = Math.min(1, tk * 2);
+      // 「必殺」の札
+      ctx.font = `800 ${Math.round(fs * 0.34)}px ${FONT_R}`;
+      const lab = '必殺';
+      const lw2 = ctx.measureText(lab).width + 14;
+      ctx.fillStyle = INK; rr(ctx, -lw2 / 2, -fs * 0.98, lw2, fs * 0.42, fs * 0.12); ctx.fill();
+      text(ctx, lab, 0, -fs * 0.77, Math.round(fs * 0.3), col[2], { font: FONT_R, weight: 800 });
+      // 技名（太いふち＋光る）
+      ctx.font = `${fs}px ${FONT_D}`;
+      const tw = ctx.measureText(c.name).width;
+      const tg = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2);
+      tg.addColorStop(0, '#FFFFFF'); tg.addColorStop(0.5, col[2]); tg.addColorStop(1, '#FFB020');
+      text(ctx, c.name, 4, 5, fs, INK, { stroke: INK, strokeW: fs * 0.3 });
+      text(ctx, c.name, 0, 0, fs, tg, { stroke: INK, strokeW: fs * 0.2 });
+      // キラッ
+      const gk = U.clamp((t - 0.35) / 0.3, 0, 1);
+      if (gk > 0 && gk < 1) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(-tw / 2, -fs / 2, tw, fs); ctx.clip();
+        ctx.globalCompositeOperation = 'lighter';
+        const gx = -tw / 2 - fs + gk * (tw + fs * 2);
+        const gg = ctx.createLinearGradient(gx - fs * 0.4, 0, gx + fs * 0.4, 0);
+        gg.addColorStop(0, 'rgba(255,255,255,0)'); gg.addColorStop(0.5, 'rgba(255,255,255,0.75)'); gg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = gg;
+        ctx.fillRect(-tw / 2, -fs / 2, tw, fs);
+        ctx.restore();
+      }
+      // メジャーの名前
+      text(ctx, c.tape, 0, fs * 0.78, Math.round(fs * 0.28), '#fff', { font: FONT_R, weight: 800, stroke: INK, strokeW: 4 });
+      ctx.restore();
+    }
+    ctx.restore();
+    // 入りの白フラッシュ
+    if (t < 0.1 && !MB.Save.data.settings.reduce) {
+      ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - t / 0.1)})`;
+      ctx.fillRect(0, 0, W, v.H);
+    }
+  }
+
   // ================= メイン =================
   R.render = function (ctx, b) {
     ctx.save();
@@ -1066,6 +1249,7 @@
     drawStamp(ctx, b);
     drawBanner(ctx, b);
     if (b.mode !== 'demo') drawControls(ctx, b);
+    drawCutin(ctx, b);
   };
 
   // 図鑑・ステージ選択用の小さな敵アイコン

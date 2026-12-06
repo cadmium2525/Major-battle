@@ -1,5 +1,5 @@
 /* メジャーバトル — オフライン用サービスワーカー（ホーム画面に追加したとき用） */
-const CACHE = 'majorbattle-v3';
+const CACHE = 'majorbattle-v4';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon.svg',
   'js/util.js', 'js/audio-manifest.js', 'js/save.js', 'js/audio.js', 'js/data.js',
