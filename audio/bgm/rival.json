@@ -1,0 +1,262 @@
+{
+ "name": "ライバル マキ",
+ "bpm": 140,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 16,
+ "key": "E minor",
+ "style": "rock",
+ "seed": 7,
+ "loop": true,
+ "tail": 0,
+ "chords": [
+  [
+   0,
+   "Em"
+  ],
+  [
+   4,
+   "Bm"
+  ],
+  [
+   8,
+   "C"
+  ],
+  [
+   12,
+   "D"
+  ],
+  [
+   16,
+   "Em"
+  ],
+  [
+   20,
+   "Bm"
+  ],
+  [
+   24,
+   "C"
+  ],
+  [
+   28,
+   "D"
+  ],
+  [
+   32,
+   "C"
+  ],
+  [
+   36,
+   "D"
+  ],
+  [
+   40,
+   "Em"
+  ],
+  [
+   48,
+   "C"
+  ],
+  [
+   52,
+   "D"
+  ],
+  [
+   56,
+   "Em"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 32,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 32,
+   "len": 32,
+   "name": "B",
+   "label": "サビ"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 1.2,
+   "decay": 2.2
+  }
+ },
+ "master": {
+  "loudness": -14
+ },
+ "tracks": [
+  {
+   "id": "guitar",
+   "name": "ギター（重ね録り）",
+   "inst": "crunchgtr",
+   "volume": -5.5,
+   "sends": {
+    "reverb": 0.1
+   },
+   "double": true,
+   "strum": 0.006,
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "strum",
+      "vel": 0.7,
+      "seed": 7001
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "strum",
+      "vel": 0.7,
+      "seed": 7002
+     }
+    }
+   ]
+  },
+  {
+   "id": "organ",
+   "name": "オルガン",
+   "inst": "organ",
+   "volume": -1.5,
+   "pan": 0.2,
+   "sends": {
+    "reverb": 0.15
+   },
+   "clips": [
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "register": 62,
+      "vel": 0.5,
+      "seed": 7012
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "リードギター",
+   "inst": "leadgtr",
+   "volume": -3,
+   "sends": {
+    "reverb": 0.12,
+    "delay": 0.1
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.46,
+      "lo": 62,
+      "hi": 82,
+      "scale": "penta",
+      "seed": 1787
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.61,
+      "lo": 62,
+      "hi": 82,
+      "scale": "penta",
+      "seed": 8460
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "ベース",
+   "inst": "rockbass",
+   "volume": -2.5,
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 28,
+      "hi": 47,
+      "seed": 7031
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 28,
+      "hi": 47,
+      "seed": 7032
+     }
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "ドラム",
+   "type": "drums",
+   "kit": "rock",
+   "volume": 1.5,
+   "sends": {
+    "reverb": 0.08
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "rock",
+      "seed": 7041,
+      "intensity": 0.65
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "rock",
+      "seed": 7042,
+      "intensity": 1,
+      "crash": true
+     }
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "rock",
+  "seed": 7,
+  "key": "E minor",
+  "energy": 0.85,
+  "bpm": 140,
+  "loop": true
+ }
+}

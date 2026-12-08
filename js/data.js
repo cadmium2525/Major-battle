@@ -115,7 +115,11 @@
     mini: { name: 'コズレ', hp: 14, w: 18, h: 16, speed: 34, beh: 'walk', reach: 5, atk: 5, windup: 0.5, cool: 1.0, weak: [{ ox: 0, oy: 0.5, r: 4 }], score: 60, color: '#B794E6', desc: '分裂した小さいズレモン。すばやい。' },
     ukisura: { name: 'ウキスライム', hp: 40, w: 32, h: 26, fly: { y: 58, amp: 28 }, speed: 18, beh: 'fly', reach: 34, atk: 10, windup: 0.7, cool: 1.6, weak: [{ ox: 0, oy: 0.5, r: 5 }], score: 220, color: '#B58CFF', desc: '無重力でふわふわ上下する。高さが変わるとナナメの長さも変わる。低いところに来た瞬間をねらえ。' },
     drone: { name: '測量ドローン', hp: 44, w: 36, h: 18, fly: { y: 72, amp: 6 }, speed: 30, beh: 'drone', hold: [105, 150], shotCd: 3.4, projDmg: 10, reach: 34, atk: 10, windup: 0.6, cool: 1.4, weak: [{ ox: 0, oy: 0.5, r: 5 }], score: 260, color: '#5AD1E6', desc: '遠くから赤いレーザーで撃ってくる（打ち返せない）。ガードで防いで、ナナメの長さで撃ち落とせ。' },
+    // ---- 目測10本勝負の的（図鑑には出ない） ----
+    mato: { hidden: true, name: '的', hp: 1, w: 16, h: 46, speed: 0, beh: 'mato', reach: 0, atk: 0, weak: [{ ox: 0, oy: 0.78, r: 3 }], score: 0, color: '#F4F1E8', desc: '' },
+    matoFly: { hidden: true, name: '風船の的', hp: 1, w: 22, h: 22, fly: { y: 70, amp: 0 }, speed: 0, beh: 'mato', reach: 0, atk: 0, weak: [{ ox: 0, oy: 0.5, r: 3 }], score: 0, color: '#FF6B8A', desc: '' },
     // ---- ボス ----
+    rival: { boss: true, rival: true, name: 'ライバル マキ', hp: 420, w: 30, h: 58, speed: 70, beh: 'rival', reach: 6, atk: 16, windup: 0.6, cool: 0.9, kbRes: 0.55, weak: [{ ox: 0, oy: 0.62, r: 5 }], score: 4000, color: '#2E8BFF', desc: 'もう一人のメジャー使い。頭の上の数字がマキのメジャーの長さ。キミまでの距離より短ければ届かない――その時がスキ！ ふだんは先端を受け流す。' },
     kingbox: { boss: true, name: 'キングダンボール', hp: 620, w: 100, h: 118, speed: 7, beh: 'kingbox', reach: 8, atk: 22, windup: 1.1, cool: 2.0, kbRes: 0.88, weak: [{ ox: 0, oy: 1.0, r: 7, open: true }], score: 3000, color: '#B8834A', desc: '工房の主。フタが開いた時だけ急所が見える。手下を呼ぶ。' },
     nogisu: { boss: true, name: 'ノギス将軍', hp: 950, w: 70, h: 130, speed: 70, beh: 'nogisu', reach: 10, atk: 20, windup: 0.9, cool: 1.4, kbRes: 0.8, margin: 22, react: 0.6, clampReach: 150, weak: [{ ox: 14, oy: 0.72, r: 4 }], score: 5000, color: '#A9B4C2', desc: 'すべてを測る将軍。間合いを読み、遠くからアゴではさみに来る。アゴが開いた瞬間がチャンス。' },
     genki: { boss: true, name: 'メートル原器', hp: 1500, w: 56, h: 150, speed: 30, beh: 'genki', reach: 10, atk: 24, windup: 1.0, cool: 1.6, kbRes: 0.9, weak: [{ ox: 0, oy: 0.6, r: 6 }], score: 8000, color: '#D9D4C7', desc: '世界の「1m」を決めていた原器。寸法を狂わせる第3章の主。' },
@@ -130,6 +134,7 @@
     { name: '第2章 建設現場', sub: '空・突進・飛び道具・間合い読み', bgm: 'w2', bg: 'site' },
     { name: '第3章 寸法の果て', sub: '狂った寸法を取り戻せ', bgm: 'w3', bg: 'edge' },
     { name: '第4章 宇宙ステーション', sub: '無重力・送風口・低い通路・スロープ', bgm: 'w4', bg: 'space' },
+    { name: '外伝 ライバル', sub: 'もう一人のメジャー使い（2-5 クリアで解放）', bgm: 'rival', bg: 'dojo', req: '2-5' },
   ];
   D.STAGES = [
     { id: '1-1', world: 0, name: 'はじめての計測', reward: 60, par: 90, waves: [
@@ -232,8 +237,34 @@
       W([['ukisura', 0], ['drone', 1], ['knight', 2.5], ['ninja', 4]]),
       W([['zeroking', 0]], 'ゼロテン大王はメジャーの「0」をずらす！ 表示の数字はウソになる。床の着地点と「あと何cm」を信じろ！'),
     ], missions: [{ t: 'perfect', n: 8 }, { t: 'hook', n: 3 }, { t: 'dmg', max: 70 }] },
+    // ---- 外伝：ライバル（2-5 クリアで解放） ----
+    { id: 'R-1', world: 4, req: '2-5', name: 'ライバル登場', reward: 300, par: 120, intro: true, waves: [
+      W([['rival', 0, { hpMul: 0.6 }]], 'ライバルのマキが勝負をいどんできた！ 頭の上の数字がマキのメジャーの長さ。キミまでの距離（足元の目盛り）より短ければ届かない！'),
+    ], missions: [{ t: 'jg', n: 2 }, { t: 'revenge', n: 1 }, { t: 'dmg', max: 32 }] },
+    { id: 'R-2', world: 4, name: 'マキの特訓', reward: 350, par: 150, intro: true, waves: [
+      W([['hound', 0], ['knight', 1.5], ['slime', 3], ['hopper', 4.5]], 'マキ「まずは準備運動！」 目の前まで来た敵は「バチン」（Qキー）ではじき飛ばせる。メジャーは5cmに戻るよ。'),
+      W([['rival', 0, { hpMul: 0.8 }], ['knight', 4], ['hopper', 9]], 'マキ「仲間も連れてきたよ。近づかれたらバチン！」'),
+    ], missions: [{ t: 'snap', n: 2 }, { t: 'perfect', n: 4 }, { t: 'jg', n: 3 }] },
+    { id: 'R-3', world: 4, name: '決着！ライバル', reward: 600, par: 200, boss: true, waves: [
+      W([['ninja', 0], ['fly', 1.5], ['spring', 3], ['thrower', 4.5]]),
+      W([['rival', 0, { hpMul: 1.15 }], ['ninja', 12]], 'マキ「本気でいくよ！」 体力が減ると、キミのメジャーを引っぱって長さを狂わせてくる。「！」が出たらガード！'),
+    ], missions: [{ t: 'revenge', n: 2 }, { t: 'jg', n: 4 }, { t: 'dmg', max: 50 }] },
   ];
   D.stageById = (id) => D.STAGES.find((s) => s.id === id);
+  // 遊べるか：前のステージをクリア（外伝は req のステージ）
+  D.stageOpen = function (i, save) {
+    const s = D.STAGES[i];
+    if (!s) return false;
+    if (s.req) return !!save.cleared[s.req];
+    return i === 0 || !!save.cleared[D.STAGES[i - 1].id];
+  };
+  // クリア後の「次へ」：同じ章の次、または解放条件のない次の章
+  D.nextStage = function (id) {
+    const i = D.STAGES.findIndex((s) => s.id === id);
+    const n = D.STAGES[i + 1];
+    if (!n) return null;
+    return n.world === D.STAGES[i].world || !n.req ? n : null;
+  };
 
   // ---------- ミッション ----------
   D.missionText = function (m) {
@@ -250,6 +281,8 @@
       case 'reflect': return `ネジ打ち返し ${m.n}回以上`;
       case 'hook': return `フックで引き寄せ ${m.n}回以上`;
       case 'zone': return `ゾーン突入 ${m.n}回以上`;
+      case 'revenge': return `リベンジ ${m.n}回以上`;
+      case 'snap': return `バチンではじく ${m.n}回以上`;
       default: return '';
     }
   };
@@ -268,8 +301,88 @@
       case 'reflect': return s.reflect >= m.n;
       case 'hook': return s.hook >= m.n;
       case 'zone': return s.zone >= m.n;
+      case 'revenge': return (s.revenge || 0) >= m.n;
+      case 'snap': return (s.snap || 0) >= m.n;
       default: return false;
     }
+  };
+
+  // ---------- 無限道場：ウェーブを越えるたびに選ぶ強化（その回だけ） ----------
+  D.BOONS = {
+    reach: { name: 'のびるメジャー', desc: '最大の長さ +10cm・限界 +10cm', max: 3, apply: (b) => { b.tape.maxLen += 10; if (b.tape.standout < 999) b.tape.standout = Math.min(b.tape.maxLen, b.tape.standout + 10); } },
+    speed: { name: '早業', desc: '振りと戻りが 8% 速くなる', max: 3, apply: (b) => { b.tape.swingBase *= 0.92; b.tape.swingK *= 0.92; b.tape.recover *= 0.92; } },
+    power: { name: '鋭い刃', desc: 'ダメージ +12%', max: 5, apply: (b) => { b.tape.power *= 1.12; } },
+    ptol: { name: '精密な目', desc: 'ピッタリの判定 +0.4cm', max: 3, apply: (b) => { b.ptol += 0.4; } },
+    heal: { name: 'ひと休み', desc: '今すぐ HP を 35 回復', max: 99, apply: (b) => { b.p.hp = Math.min(b.p.maxHp, b.p.hp + 35); } },
+    maxhp: { name: 'たくましさ', desc: '最大HP +15（そのぶん回復も）', max: 3, apply: (b) => { b.p.maxHp += 15; b.p.hp += 15; } },
+    pheal: { name: 'ピッタリ回復', desc: 'ピッタリを出すたびに HP +3', max: 3 },
+    hook: { name: '釣り上手', desc: 'フックで引く距離 +35%・気絶 +0.4秒', max: 2 },
+    gauge: { name: '必殺充電', desc: '必殺ゲージのたまり +25%', max: 3 },
+    zone: { name: '没入', desc: 'ゾーンが ピッタリ2連続で始まる', max: 1 },
+    revenge: { name: '倍返し', desc: 'リベンジの威力 1.5倍 → 2.5倍', max: 1 },
+    snap: { name: 'バネ仕掛け', desc: 'バチンの待ち時間が半分・はじく距離 1.5倍', max: 1 },
+    jg: { name: '見切り', desc: 'ジャストガードの受付 +0.08秒', max: 2, apply: (b) => { b.jgWin += 0.08; } },
+    risk: { name: '背水の陣', desc: 'スコア +30%・受けるダメージ +30%', max: 3 },
+    chain: { name: '衝撃波', desc: 'ピッタリで、となりの敵にも 40% のダメージ', max: 1 },
+    focus: { name: '深呼吸', desc: '集中ゲージの回復が 2倍', max: 1 },
+  };
+  D.BOON_ORDER = Object.keys(D.BOONS);
+  D.pickBoons = function (have, r, hpRatio) {
+    const pool = D.BOON_ORDER.filter((k) => (have[k] || 0) < D.BOONS[k].max);
+    const w = (k) => (k === 'heal' ? (hpRatio < 0.5 ? 3 : hpRatio < 0.85 ? 1 : 0.2) : 1);
+    const out = [];
+    while (out.length < 3 && pool.length) {
+      const tot = pool.reduce((a, k) => a + w(k), 0);
+      let x = r() * tot, i = 0;
+      for (; i < pool.length - 1; i++) { x -= w(pool[i]); if (x <= 0) break; }
+      out.push(pool.splice(i, 1)[0]);
+    }
+    return out;
+  };
+
+  // ---------- 測定パズル（詰めメジャー） ----------
+  // 敵は動かない。振れる回数が決まっている。体力は「●」：ピッタリ3・急所2・先端1（腹打ち0）
+  // v = { dx: 全体のずらし, k: 大きさの倍率 }（今日の1問で数字を変えるため）
+  const PZ = (id, o) => ({ id, dx: [-6, 6], ...o });
+  D.PUZZLES = [
+    PZ('P1', { name: 'はじめの一問', tape: 'std', n: 2, best: 2, msg: '敵の上の●が体力。ピッタリ＝3、急所＝2、先端＝1 削れる。2振りで全部たおせ！',
+      list: (v) => [['slime', { x: 70 + v.dx, pips: 3 }], ['slime', { x: 125 + v.dx, pips: 3 }]] }),
+    PZ('P2', { name: 'ドカンと一発', tape: 'std', n: 1, best: 1, msg: 'バクダンボールを先端で叩くと爆発！ まわりの敵も巻きこむ。1振りで全部たおせ！',
+      list: (v) => [['slime', { x: 40 + v.dx, pips: 3 }], ['bomb', { x: 95 + v.dx, pips: 1 }], ['slime', { x: 148 + v.dx, pips: 3 }]] }),
+    PZ('P3', { name: '誘爆', tape: 'std', n: 1, best: 1, msg: '爆発でたおれたバクダンも爆発する。メジャーが届かない敵も、爆発なら届く！',
+      list: (v) => [['bomb', { x: 60 + v.dx, pips: 1 }], ['bomb', { x: 115 + v.dx, pips: 1 }], ['bomb', { x: 170 + v.dx, pips: 1 }], ['slime', { x: 225 + v.dx, pips: 3 }]] }),
+    PZ('P4', { name: 'ナナメの一太刀', tape: 'std', n: 1, best: 1, dx: [0, 0], msg: '空中の敵までは「ナナメの長さ」。床の敵と同じ長さなら、1振りで2体斬れる！',
+      list: (v) => [['slime', { x: Math.round(100 * v.k), pips: 3 }], ['fly', { x: Math.round(80 * v.k), y: Math.round(60 * v.k), pips: 3 }]] }),
+    PZ('P5', { name: '盾をはがせ', tape: 'pocket', n: 2, best: 2, perf: 1, msg: 'ポケット（1m）では盾の後ろの急所に届かない…。盾に当てて、すぐ下へ払う（↓キー）と「フック」！ 引き寄せて盾もはがせる。',
+      list: (v) => [['knight', { x: 105 + v.dx, pips: 3 }]] }),
+    PZ('P6', { name: '引き寄せてドカン', tape: 'pro', n: 2, best: 2, dx: [-6, 4], msg: '遠くの敵（●4）は、先端で叩いてフック。バクダンのそばまで引き寄せろ！',
+      list: (v) => [['bomb', { x: 90 + v.dx, pips: 1 }], ['slime', { x: 145 + v.dx, pips: 3 }], ['slime', { x: 230 + v.dx, pips: 4 }]] }),
+    PZ('P7', { name: '天井の下で', tape: 'std', n: 2, best: 2, env: () => ({ ceiling: 100 }), msg: '天井より長いと振りかぶれず、ピッタリでも1しか削れない。カメはフックで引き寄せて、短く斬れ！',
+      list: (v) => [['turtle', { x: 150 + v.dx, pips: 3 }]] }),
+    PZ('P8', { name: '坂の上', tape: 'std', n: 4, best: 2, env: (v) => ({ slope: { x0: 60 + v.dx, deg: 30 } }), msg: '坂の目盛りは「床にそった長さ」。メジャーはまっすぐ届くから、目盛りより少し短い！ 2振りなら★2。',
+      list: (v) => [['slime', { x: 100 + v.dx, pips: 3 }], ['slime', { x: 140 + v.dx, pips: 3 }]] }),
+    PZ('P9', { name: '分裂注意', tape: 'std', n: 3, best: 2, msg: 'ワレスライムは、たおすと2匹に分かれる。どっちから斬る？ 順番が大事！',
+      list: (v) => [['splitter', { x: 100 + v.dx, pips: 3 }], ['bomb', { x: 145 + v.dx, pips: 1 }]] }),
+    PZ('P10', { name: '総仕上げ', tape: 'std', n: 2, best: 2, dx: [-6, 0], msg: 'いちばん奥の敵は●4。ピッタリでも1振りでは足りない。フックとバクダン、順番を考えろ！',
+      list: (v) => [['bomb', { x: 40 + v.dx, pips: 1 }], ['knight', { x: 110 + v.dx, pips: 3 }], ['slime', { x: 165 + v.dx, pips: 4 }]] }),
+  ];
+  D.makePuzzle = function (tpl, v = { dx: 0, k: 1 }) {
+    return { id: tpl.id, name: tpl.name, tape: tpl.tape, n: tpl.n, best: tpl.best, perf: tpl.perf || 0, msg: tpl.msg, env: tpl.env ? tpl.env(v) : {}, list: tpl.list(v) };
+  };
+  D.puzzleById = (id) => D.PUZZLES.find((p) => p.id === id);
+  // 今日の1問：日付で問題をえらび、位置を少しずらす（毎日数字が変わる）
+  D.dailyPuzzle = function (seed, key) {
+    const r = MB.U.mulberry32(seed);
+    const pool = D.PUZZLES.slice(1);
+    const tpl = pool[Math.floor(r() * pool.length)];
+    const dx = Math.round(tpl.dx[0] + r() * (tpl.dx[1] - tpl.dx[0]));
+    const k = [0.8, 0.9, 1, 1.1, 1.2][Math.floor(r() * 5)];
+    const P = D.makePuzzle(tpl, { dx, k });
+    P.id = 'D-' + key;
+    P.daily = true;
+    P.base = tpl.id;
+    P.name = '今日の1問「' + tpl.name + '」';
+    return P;
   };
 
   // ---------- デイリーの変化 ----------
@@ -325,6 +438,15 @@
     { id: 'zone10', name: '没頭の境地', desc: 'ゾーン通算10回', test: (s) => (s.total.zone || 0) >= 10 },
     { id: 'maxed', name: '改造の鬼', desc: 'メジャー1本をすべて最大まで強化', test: (s) => Object.values(s.upg || {}).some((u) => u.reach >= 3 && u.speed >= 3 && u.power >= 3) },
     { id: 'perks', name: '刻印師', desc: '刻印を4つ集める', test: (s) => Object.keys(s.perks || {}).length >= 4 },
+    { id: 'revenge1', name: 'やり返し', desc: '惜しかった次の一振りでピッタリ（リベンジ）', test: (s) => (s.total.revenge || 0) >= 1 },
+    { id: 'revenge20', name: '倍返し職人', desc: 'リベンジ通算20回', test: (s) => (s.total.revenge || 0) >= 20 },
+    { id: 'snap10', name: 'バチン名人', desc: 'バチンで通算10体はじく', test: (s) => (s.total.snap || 0) >= 10 },
+    { id: 'rival', name: '好敵手', desc: 'ライバル マキに勝つ', test: (s) => !!s.cleared['R-3'] },
+    { id: 'endless20', name: '道場の主', desc: '無限道場で20ウェーブ到達', test: (s) => s.endlessWave >= 20 },
+    { id: 'puzzle5', name: '詰めメジャー初段', desc: '測定パズルを5問クリア', test: (s) => D.PUZZLES.filter((p) => ((s.puzzle || {}).stars || {})[p.id] >= 1).length >= 5 },
+    { id: 'puzzleAll', name: '詰めメジャー名人', desc: '測定パズル全問で★3', test: (s) => D.PUZZLES.every((p) => ((s.puzzle || {}).stars || {})[p.id] >= 3) },
+    { id: 'eye800', name: '目測の達人', desc: '目測10本勝負で800点以上', test: (s) => ((s.eye || {}).best || 0) >= 800 },
+    { id: 'challenge', name: '受けて立つ', desc: '挑戦状の相手に勝つ', test: (s) => (s.total.chWin || 0) >= 1 },
   ];
 
   D.TIPS = [
@@ -340,6 +462,10 @@
     'ピッタリ3連続でゾーン突入。敵がゆっくりになって、スコア2倍！',
     '刻印は2つまで装備できる（4-5クリアで3つ）。ショップの「刻印」から。',
     '風の日は「風 →+5cm」なら5cm短く。坂の上は床の目盛りより少し短く。',
+    '「惜しい！」の次の一振りでピッタリを出すと「リベンジ」。威力1.5倍！',
+    '目の前まで来た敵は「バチン」（Qキー）ではじき飛ばせる。メジャーは5cmに戻る。',
+    'ライバルのマキは、頭の上の数字が自分までの距離より短いと届かない。そこがスキ！',
+    '結果画面の「挑戦状」で、同じ条件の勝負を友だちに送れる。',
   ];
 
   MB.DATA = D;

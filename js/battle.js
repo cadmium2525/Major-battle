@@ -16,6 +16,16 @@
   const Q_KB = { body: 60, tip: 150, just: 230, perfect: 330 };
   const HOOK_OK = { body: 1, tip: 1, just: 1, perfect: 1, shield: 1, armor: 1 };
   const HOOK_WIN = 0.6;
+  // 測定パズル：ダメージは「●」の数（ピッタリ3・急所2・先端1）
+  const PIP = { perfect: 3, just: 2, tip: 1, body: 0 };
+  // リベンジ：ピッタリまであと少し（この範囲で外したら「惜しい！」）
+  const OSHII = 4.5;
+  const SNAP_R = 48;
+  const SNAP_CD = 5;
+  const EYE_N = 10;
+  const EYE_TIME = 30;
+  // 振る前に敵へ働く「ためている」状態（バチン・フックで止まる）
+  const WIND_STATES = { windup: 1, fuse: 1, jawOpen: 1, aim: 1, aimShot: 1, swoop: 1, dashing: 1, rush: 1, ready: 1, rWind: 1, yankWind: 1 };
   // 無限道場で 5 ウェーブごとに変わる地形
   const ENDLESS_ENV = {
     wind: { env: { wind: { max: 8, period: 5 } }, msg: '地形：強風！ 風の数字のぶん、長さを直そう。' },
@@ -32,12 +42,16 @@
       this.stage = cfg.stage || null;
       this.tapeId = cfg.tapeId;
       const sv = MB.Save.data;
-      // 強化と刻印（今日の測定・デモは公平ルールで無効）
-      this.tape = D.tapeStats(cfg.tapeId, cfg.noUpg ? null : sv, this.mode);
+      // 強化と刻印（今日の測定・挑戦状・パズル・目測・デモは公平ルールで無効）
+      this.fair = !!cfg.fair || ['daily', 'demo', 'puzzle', 'eye'].includes(this.mode);
+      this.tape = D.tapeStats(cfg.tapeId, cfg.noUpg || this.fair ? null : sv, this.fair ? 'daily' : this.mode);
       this.perk = {};
-      if (this.mode !== 'daily' && this.mode !== 'demo') {
+      if (!this.fair) {
         for (const k of cfg.perks || sv.perkEq || []) if (D.PERKS[k] && (cfg.perks || sv.perks[k])) this.perk[k] = true;
       }
+      this.puzzle = cfg.puzzle || null;
+      this.challenge = cfg.challenge || null;
+      this.boons = {};
       this.ptol = this.perk.seimitsu ? 2.2 : PERFECT_TOL;
       this.jgWin = this.perk.kamae ? 0.28 : JG_WIN;
       this.skin = D.SKINS[cfg.skinId] || D.SKINS.classic;
@@ -68,7 +82,7 @@
       this.waveT = 0;
       this.waveGap = -1;
       this.waves = this.buildWaves();
-      this.stats = { swings: 0, perfect: 0, just: 0, tip: 0, body: 0, miss: 0, blocked: 0, buckle: 0, errs: [], maxCombo: 0, dmgTaken: 0, jg: 0, reflect: 0, kills: 0, hook: 0, zone: 0, maxL: 0, minL: 999, perfectLong: false, perfectShort: false, timeline: [] };
+      this.stats = { swings: 0, perfect: 0, just: 0, tip: 0, body: 0, miss: 0, blocked: 0, buckle: 0, errs: [], maxCombo: 0, dmgTaken: 0, jg: 0, reflect: 0, kills: 0, hook: 0, zone: 0, revenge: 0, snap: 0, maxL: 0, minL: 999, perfectLong: false, perfectShort: false, timeline: [] };
       this.score = 0;
       this.ended = false;
       this.result = null;
@@ -93,6 +107,15 @@
       this.pstreak = 0;
       this.zeroOff = 0;
       this.zeroT = 0;
+      // リベンジ・バチン・パズル・目測・リプレイ
+      this.revenge = null;
+      this.snapCd = 0;
+      this.snapFx = null;
+      this.swingsLeft = this.puzzle ? this.puzzle.n : null;
+      this.choosing = false;
+      this.offer = null;
+      this.rec = this.mode === 'demo' || this.bot || this.mode === 'eye' ? null : { buf: [], clip: null, best: -1, pending: null };
+      if (this.mode === 'eye') this.setupEye(cfg.seed);
       const env = { ...((this.stage && this.stage.env) || {}), ...(cfg.env || {}) };
       for (const k of Object.keys(this.mods)) if (D.MODS[k] && D.MODS[k].env) Object.assign(env, D.MODS[k].env);
       this.setEnv(env);
@@ -146,6 +169,11 @@
     // ---------- ウェーブ ----------
     buildWaves() {
       if (this.mode === 'story') return this.stage.waves;
+      if (this.mode === 'puzzle') {
+        const P = this.puzzle;
+        return [{ list: P.list.map(([id, o]) => [id, 0, { ...o, still: true }]), msg: P.msg }];
+      }
+      if (this.mode === 'eye') return [];
       if (this.mode === 'daily') {
         const r = this.rng;
         const waves = [];
@@ -157,8 +185,8 @@
     }
     genWave(n, r = Math.random) {
       if (this.mode !== 'daily' && n % 5 === 0) {
-        const bosses = ['kingbox', 'nogisu', 'genki', 'zeroking'];
-        const b = bosses[Math.floor(n / 5 - 1) % 4];
+        const bosses = ['kingbox', 'nogisu', 'rival', 'genki', 'zeroking'];
+        const b = bosses[Math.floor(n / 5 - 1) % bosses.length];
         return { list: [[b, 0, { hpMul: 0.55 + n * 0.03 }], ['slime', 4], ['hopper', 8]] };
       }
       const pool = [['slime', 1], ['hopper', 1.2]];
@@ -181,6 +209,7 @@
       return { list };
     }
     nextWave() {
+      if (this.mode === 'eye') return;
       this.waveIdx++;
       let wave;
       if (this.waves) {
@@ -207,15 +236,19 @@
       const total = this.waves ? this.waves.length : null;
       if (this.mode !== 'demo') {
         if (isBoss) {
-          this.fx.banner = { text: 'BOSS', sub: D.ENEMIES[wave.list.find(([id]) => D.ENEMIES[id].boss)[0]].name, t: 0, life: 2.4, boss: true };
+          const bid = wave.list.find(([id]) => D.ENEMIES[id].boss)[0];
+          this.fx.banner = { text: D.ENEMIES[bid].rival ? 'RIVAL' : 'BOSS', sub: D.ENEMIES[bid].name, t: 0, life: 2.4, boss: true };
           this.sfx('bossWarn');
-          this.emit('boss', wave.list.find(([id]) => D.ENEMIES[id].boss)[0]);
+          this.emit('boss', bid);
+        } else if (this.mode === 'puzzle') {
+          this.fx.banner = { text: `のこり ${this.swingsLeft} 振り`, t: 0, life: 1.8 };
+          this.sfx('wave');
         } else {
           this.fx.banner = { text: `WAVE ${this.waveIdx + 1}${total ? ' / ' + total : ''}`, t: 0, life: 1.6 };
           this.sfx('wave');
         }
       }
-      if (wave.msg) this.say(wave.msg, 6.5);
+      if (wave.msg) this.say(wave.msg, this.puzzle ? 14 : 6.5);
       else if (this.envMsg) this.say(this.envMsg, 4);
       this.envMsg = null;
     }
@@ -248,7 +281,12 @@
         flapOpen: false, decoys: null, phase: 1, timer: 0, timer2: 0, hold: null, targetX: null, jaw: 0,
       };
       if (def.fly && o.x != null && o.still) e.y = 60; // チュートリアル：横80・高さ60
+      if (def.fly && o.y != null) e.y = o.y;
+      e.y0 = e.y;
+      // パズル：体力は「●」の数
+      if (o.pips) { e.hp = e.maxHp = o.pips; e.pips = true; }
       if (def.beh === 'thrower') e.hold = def.hold[0] + this.rng() * (def.hold[1] - def.hold[0]);
+      if (def.beh === 'rival') { e.rl = 20; e.home = 150; e.timer = 0.6; }
       if (def.beh === 'spring') e.anchor = e.x;
       e.px = e.x;
       this.enemies.push(e);
@@ -262,7 +300,7 @@
 
     // ---------- 入力 ----------
     canAdjust() {
-      return !this.ended && !this.paused && (this.p.state === 'idle' || this.p.state === 'recover') && !this.sp && !this.pullFx;
+      return !this.ended && !this.paused && !this.choosing && (this.p.state === 'idle' || this.p.state === 'recover') && !this.sp && !this.pullFx && !this.snapFx;
     }
     adjust(dcm) {
       if (!this.canAdjust()) return;
@@ -285,9 +323,10 @@
     setLength(L) { this.Lf = L; this.p.L = Math.round(L); }
     setAdjusting(on) { this.adjusting = on; }
     swing() {
-      if (this.ended || this.paused || this.sp) return;
+      if (this.ended || this.paused || this.sp || this.choosing) return;
+      if (this.puzzle && this.swingsLeft <= 0) return;
       const st = this.p.state;
-      if (this.pullFx) this.bufferedSwing = true;
+      if (this.pullFx || this.snapFx) this.bufferedSwing = true;
       else if (st === 'idle' && !this.p.guard) this.startSwing();
       else if (st === 'recover' || st === 'swing') this.bufferedSwing = true;
     }
@@ -298,7 +337,7 @@
       if (on) { this.bufferedSwing = false; if (this.hookable) this.dropHook(); }
     }
     special() {
-      if (this.ended || this.paused || this.gauge < 100 || this.sp) return false;
+      if (this.ended || this.paused || this.gauge < 100 || this.sp || this.choosing || !this.canSpecial()) return false;
       if (!(this.p.state === 'idle' || this.p.state === 'recover')) return false;
       this.gauge = 0;
       const p = this.p;
@@ -342,6 +381,59 @@
         this.timeStop = 5;
       }
     }
+    canSpecial() { return this.mode !== 'puzzle' && this.mode !== 'eye'; }
+    canSnap() { return this.mode !== 'puzzle' && this.mode !== 'eye'; }
+    snapCdMax() { return SNAP_CD * (this.bl('snap') > 0 ? 0.5 : 1); }
+
+    // ---------- バチン（ロックを外して一気に巻き戻す） ----------
+    // 目の前の敵をはじき飛ばす。メジャーは 5cm に戻るので伸ばし直しが必要
+    snap() {
+      const p = this.p;
+      if (this.ended || this.paused || this.sp || this.choosing || !this.canSnap()) return false;
+      if (this.snapCd > 0 || this.snapFx || this.pullFx) return false;
+      if (!(p.state === 'idle' || p.state === 'recover')) return false;
+      const L0 = p.swing && p.state === 'recover' ? p.swing.Leff : p.L;
+      const ang0 = p.swing && p.state === 'recover' ? p.swing.aEnd || 0 : this.ceilAng(p.L);
+      this.hookable = null;
+      this.bufferedSwing = false;
+      p.state = 'idle';
+      p.swing = null;
+      p.guard = false;
+      this.snapFx = { t: 0, T: 0.24, L0: Math.max(L0, 20), ang0 };
+      this.setLength(MIN_L);
+      const strong = this.bl('snap') > 0;
+      this.snapCd = SNAP_CD * (strong ? 0.5 : 1);
+      const R = SNAP_R * (strong ? 1.5 : 1);
+      let n = 0, counter = 0;
+      for (const e of this.alive()) {
+        const g = this.geo(e);
+        if (g.r0 > R) continue;
+        if (e.def.fly && e.y > 95) continue;
+        n++;
+        const winding = !!WIND_STATES[e.state];
+        if (winding) counter++;
+        const boss = !!e.def.boss;
+        e.kbv = Math.max(e.kbv, 300 * (1 - (e.def.kbRes || 0) * 0.6));
+        e.stun = Math.max(e.stun, (winding ? 1.3 : 0.7) * (boss ? 0.5 : 1));
+        if (winding || e.state === 'cool' || e.state === 'clamp') { e.state = e.def.fly ? 'back' : 'walk'; e.st = 0; e.jawWeak = null; e.jaw = 0; }
+        if (e.def.beh === 'rival') { e.rl = 20; e.state = 'walk'; }
+        this.damageEnemy(e, Math.round(6 * this.tape.power), 'tip');
+        if (this.boss === e) this.emit('bossHp');
+      }
+      for (const pj of this.projs) if (!pj.reflected && pj.kind === 'screw' && pj.x < R + 12) { this.reflect(pj); n++; }
+      this.stats.snap += n;
+      if (counter) { this.addGauge(10); this.addScore(200); }
+      this.addPop(20, 92, 'バチン！', n ? 'q-just' : 'q-body', n ? (counter ? `はじき返し！ ${n}体` : `${n}体はじいた`) : '巻き戻した（5cm）');
+      this.sfx('snap');
+      this.vib(n ? 25 : 10);
+      this.shake(n ? 8 : 3);
+      if (n) this.hitstop(0.05);
+      for (let i = 0; i < 8; i++) this.addPart({ kind: 'spark', x: U.rnd(4, R), y: U.rnd(2, 30), vx: U.rnd(60, 260), vy: U.rnd(20, 160), life: U.rnd(0.25, 0.5), color: '#FFD21F', size: U.rnd(3, 6) });
+      this.emit('snap');
+      return true;
+    }
+    bl(id) { return this.boons[id] || 0; }
+
     rendaNext() {
       const sp = this.sp;
       const tgt = this.autoTarget();
@@ -379,13 +471,14 @@
       const boss = !!e.def.boss;
       const front = e.x - e.w / 2;
       const res = e.def.kbRes || 0;
-      let amt = U.clamp((front - 12) * 0.65, 0, 110) * (1 - res * 0.7) * (this.perk.tsuri ? 1.5 : 1);
+      let amt = U.clamp((front - 12) * 0.65, 0, 110) * (1 - res * 0.7) * (this.perk.tsuri ? 1.5 : 1) * (1 + this.bl('hook') * 0.35);
       amt = Math.round(U.clamp(amt, 0, Math.max(0, front - 10)));
       e.pull = { from: e.x, to: e.x - amt, t: 0, T: 0.2 };
       e.kbv = 0;
       e.hookCd = 2.5;
-      e.stun = Math.max(e.stun, (boss ? 0.4 : 0.9) + (this.perk.tsuri ? 0.5 : 0));
-      if (e.state === 'windup' || e.state === 'fuse' || e.state === 'jawOpen' || e.state === 'aim' || e.state === 'aimShot') { e.state = 'walk'; e.st = 0; e.jawWeak = null; e.jaw = 0; }
+      e.stun = Math.max(e.stun, (boss ? 0.4 : 0.9) + (this.perk.tsuri ? 0.5 : 0) + this.bl('hook') * 0.4);
+      if (WIND_STATES[e.state]) { e.state = 'walk'; e.st = 0; e.jawWeak = null; e.jaw = 0; }
+      if (e.def.beh === 'rival') e.rl = 20;
       let sub = amt > 0 ? `${amt}cm 引き寄せ` : '気絶';
       if (e.def.shield && e.shieldHp > 0) {
         e.shieldHp = 0;
@@ -444,7 +537,7 @@
       let T = o.T || this.swingTime(L);
       if (a0 < 90) T *= Math.max(0.35, Math.pow(a0 / 90, 0.7));
       const cut = a0 < 90 ? 0.55 + (0.45 * a0) / 90 : 1;
-      p.swing = { L, Leff, T, t: 0, ang: a0, prevAng: a0, a0, aEnd, cut, off, buckle, buckled: false, whip, results: [], hitIds: new Set(), auto: !!o.auto, fold: 0 };
+      p.swing = { L, Leff, T, t: 0, ang: a0, prevAng: a0, a0, aEnd, cut, off, buckle, buckled: false, whip, results: [], hitIds: new Set(), auto: !!o.auto, fold: 0, rt0: this.realT };
       p.state = 'swing';
       this.bufferedSwing = false;
       this.hookable = null;
@@ -452,6 +545,7 @@
       this.riseT = 0;
       if (!o.auto) {
         this.stats.swings++;
+        if (this.puzzle) this.swingsLeft = Math.max(0, this.swingsLeft - 1);
         this.stats.maxL = Math.max(this.stats.maxL, L);
         this.stats.minL = Math.min(this.stats.minL, L);
       }
@@ -505,7 +599,7 @@
       p.recT = p.recMax;
       if (this.sp && this.sp.kind === 'renda') { p.recMax = p.recT = 0.04; }
       // フック：地上の敵に当てた直後なら、下へ払うと引き寄せられる
-      if (!sw.auto && best && best.e && !best.e.dead && !best.e.def.fly && HOOK_OK[best.kind] && !(best.e.hookCd > 0) && !this.ended && !this.bufferedSwing) {
+      if (!sw.auto && this.mode !== 'eye' && best && best.e && !best.e.dead && !best.e.def.fly && HOOK_OK[best.kind] && !(best.e.hookCd > 0) && !this.ended && !this.bufferedSwing) {
         this.hookable = { e: best.e, t: HOOK_WIN, L: sw.Leff, ang: sw.aEnd };
         if ((MB.Save.data.total.hook || 0) + this.stats.hook < 3) this.hint('hook', '当てた直後に下へ払う（↓キー）と「フック」！ 敵を引き寄せて気絶させる。盾もはがせる！');
       }
@@ -574,7 +668,16 @@
       const L = sw.Leff;
       const r = this.evaluate(e, L);
       r.e = e;
-      if (r.kind === 'miss') return r;
+      if (r.kind === 'miss' || e.def.beh === 'mato') return r;
+      // ライバル：ふだんは先端を受け流す（急所以上か、スキを突け）
+      if (e.def.beh === 'rival' && r.kind === 'tip' && (e.state === 'walk' || e.state === 'cool') && !(e.stun > 0) && !e.bound) {
+        r.kind = 'armor';
+        this.sfx('blocked');
+        e.flash = 0.06;
+        this.addPop(e.x, e.h + 10, 'パシッ', 'q-body', '先端は受け流される');
+        this.hint('rivalGuard', 'マキは先端を受け流す！ 急所にピッタリ当てるか、攻撃をスカした「スキ」をねらえ！');
+        return r;
+      }
       const q = r.kind;
       if (q === 'shield') {
         e.shieldHp--;
@@ -608,21 +711,43 @@
         r.counter = true;
         this.addPop(e.x, e.h + 26, 'カウンター！', 'q-tip');
       }
+      // ライバルが攻撃をスカした直後は「スキあり」
+      if (good && e.state === 'open') {
+        mult *= 1.5;
+        e.state = 'cool';
+        e.st = 0;
+        e.stun = Math.max(e.stun, 1.0);
+        r.counter = true;
+        this.addPop(e.x, e.h + 30, 'スキあり！', 'q-tip');
+      }
+      // リベンジ：惜しかった次の一振りでピッタリ
+      if (q === 'perfect' && this.revenge && !sw.auto) { mult *= this.bl('revenge') ? 2.5 : 1.5; r.revenge = true; }
       if (e.bound > 0) mult *= 1.5;
       if (e.def.beh === 'kingbox' && !e.flapOpen && q === 'tip') mult *= 0.5;
       const combo = 1 + Math.min(this.combo, 50) * 0.01;
       const base = this.tape.power * (8 + sw.L * 0.1) * (this.mods.heavy ? 1.3 : 1);
-      const dmg = Math.max(1, Math.round(base * mult * combo));
+      let dmg = Math.max(1, Math.round(base * mult * combo));
+      // パズル：ダメージは●の数。天井でつかえた振りは 1 まで
+      if (e.pips) dmg = Math.min(PIP[q] || 0, (sw.cut || 1) < 1 ? 1 : 9);
       r.dmg = dmg;
-      this.damageEnemy(e, dmg, q);
+      if (dmg > 0) this.damageEnemy(e, dmg, q);
       if (this.boss === e) this.emit('bossHp');
-      const kb = (Q_KB[q] || 0) * (1 - (e.def.kbRes || 0));
+      const kb = this.puzzle ? 0 : (Q_KB[q] || 0) * (1 - (e.def.kbRes || 0));
       e.kbv = Math.max(e.kbv, kb);
       if (q === 'just') e.stun = Math.max(e.stun, 0.35);
       if (q === 'perfect') e.stun = Math.max(e.stun, 0.8);
-      this.addScore(dmg * 10 * (1 + this.combo * 0.05) + ({ perfect: 500, just: 150, tip: 30 }[q] || 0));
-      if (e.def.beh === 'bomb' && good && !e.dead) this.explode(e, true);
-      if (e.def.beh === 'healer' && !e.dead) e.x = Math.min(300, e.x + 30);
+      if (this.mode !== 'eye') this.addScore(dmg * 10 * (1 + this.combo * 0.05) + ({ perfect: 500, just: 150, tip: 30 }[q] || 0));
+      // バクダンは先端以上で叩くと爆発（倒しても爆発する）
+      if (e.def.beh === 'bomb' && good && !e.exploded) this.explode(e, true);
+      if (e.def.beh === 'healer' && !e.dead && !this.puzzle) e.x = Math.min(300, e.x + 30);
+      // 道場の強化「衝撃波」：ピッタリで近くの敵にも
+      if (q === 'perfect' && this.bl('chain') && !e.pips) {
+        for (const o of this.alive()) {
+          if (o === e || o.def.fly !== e.def.fly || Math.abs(o.x - e.x) > 40 + o.w / 2) continue;
+          this.damageEnemy(o, Math.max(1, Math.round(dmg * 0.4)), 'tip');
+          if (this.boss === o) this.emit('bossHp');
+        }
+      }
       if (sw.cut < 1 && good) this.hint('ceiling', '天井が低いと振りかぶれず、威力が落ちる。短く振るか、フックで引き寄せよう！');
       return r;
     }
@@ -647,8 +772,9 @@
       this.sfx('die');
       for (let i = 0; i < 14; i++) this.addPart({ kind: 'star', x: e.x, y: e.y + e.h * 0.5, vx: U.rnd(-120, 120), vy: U.rnd(60, 260), life: U.rnd(0.5, 0.9), color: i % 2 ? '#FFD21F' : e.def.color, size: U.rnd(4, 8) });
       if (e.def.split && !this.bossDown) {
-        this.spawn(e.def.split, { x: e.x - 12 });
-        this.spawn(e.def.split, { x: e.x + 14 });
+        const o = this.puzzle ? { still: true, pips: 1 } : {};
+        this.spawn(e.def.split, { ...o, x: e.x - 12 });
+        this.spawn(e.def.split, { ...o, x: e.x + 14 });
       }
       if (this.boss === e) {
         this.boss = null;
@@ -666,6 +792,7 @@
     }
     explode(e, byPlayer) {
       const b = e.def.boom;
+      e.exploded = true;
       this.sfx('explode');
       this.shake(12);
       for (let i = 0; i < 26; i++) this.addPart({ kind: 'spark', x: e.x, y: e.h * 0.5, vx: U.rnd(-220, 220), vy: U.rnd(-40, 260), life: U.rnd(0.4, 0.9), color: i % 3 ? '#FF9F0A' : '#FFD21F', size: U.rnd(4, 9) });
@@ -673,10 +800,18 @@
       e.hp = 0;
       this.kill(e);
       if (byPlayer) {
+        // 爆発でたおれたバクダンも爆発する（誘爆）
+        const chain = [];
         for (const o of this.alive()) {
           if (o === e) continue;
-          if (Math.abs(o.x - e.x) <= b.r + o.w / 2) { this.damageEnemy(o, b.dmg, 'tip'); o.kbv = 180; }
+          if (Math.abs(o.x - e.x) <= b.r + o.w / 2) {
+            this.damageEnemy(o, o.pips ? 3 : b.dmg, 'tip');
+            if (!this.puzzle) o.kbv = 180;
+            if (this.boss === o) this.emit('bossHp');
+            if (o.def.beh === 'bomb' && !o.exploded) chain.push(o);
+          }
         }
+        for (const o of chain) if (!o.exploded) this.explode(o, true);
       }
     }
     reflect(pj) {
@@ -716,6 +851,7 @@
       else st.miss++;
       st.timeline.push({ perfect: 'P', just: 'J', tip: 'T', body: 'B', shield: 'B', armor: 'B', miss: 'M' }[kind]);
       if (fb) st.errs.push(fb.err);
+      if (this.mode === 'eye') return this.eyeScore(sw, fb, kind);
       const good = kind === 'tip' || kind === 'just' || kind === 'perfect';
       if (good) {
         this.combo++;
@@ -727,19 +863,42 @@
       } else this.combo = 0;
       this.addGauge({ perfect: 22, just: 12, tip: 5 }[kind] || 0);
       // ゾーン：ピッタリ3連続（急所は連続を切らない）
-      if (!sw.auto && !this.ended) {
+      if (!sw.auto && !this.ended && !this.puzzle) {
+        const need = this.bl('zone') ? 2 : 3;
         if (kind === 'perfect') {
           this.pstreak++;
           if (this.zone > 0) this.zone = Math.min(this.zone + 2, this.zoneCap);
-          else if (this.pstreak >= 3) this.enterZone();
-          else if (this.pstreak === 2) this.addPop(L, 150, 'ゾーンまで あと1！', 'q-tip');
+          else if (this.pstreak >= need) this.enterZone();
+          else if (this.pstreak === need - 1) this.addPop(L, 150, 'ゾーンまで あと1！', 'q-tip');
         } else if (kind !== 'just') this.pstreak = 0;
       }
-      if (this.gauge >= 100 && !this.gaugeHinted) { this.gaugeHinted = true; this.hint('gauge', '必殺ゲージMAX！「必殺」ボタン（Eキー）で大技を出そう！'); }
+      // リベンジ：惜しい → 次の一振りでピッタリ
+      let oshii = false, rv = null;
+      if (!sw.auto && !this.ended) {
+        rv = this.revenge;
+        this.revenge = null;
+        if (kind === 'perfect' && rv) {
+          this.stats.revenge++;
+          this.addScore(500);
+          this.addGauge(10);
+          this.sfx('revenge');
+          this.vib([20, 30, 40]);
+        } else if (fb && (kind === 'just' || kind === 'tip') && Math.abs(fb.err) > this.ptol && Math.abs(fb.err) <= OSHII && fb.e && !fb.e.dead) {
+          oshii = true;
+          this.revenge = { err: fb.err, t: 8 };
+          this.slowmo(0.45, 0.22);
+          this.sfx('oshii');
+          if (this.stats.revenge + (MB.Save.data.total.revenge || 0) < 2) this.hint('revenge', `惜しい！ あと${Math.round(Math.abs(fb.err))}cm でピッタリだった。次の一振りでピッタリを出すと「リベンジ」で威力アップ！`);
+        }
+      }
+      if (this.gauge >= 100 && !this.gaugeHinted && this.canSpecial()) { this.gaugeHinted = true; this.hint('gauge', '必殺ゲージMAX！「必殺」ボタン（Eキー）で大技を出そう！'); }
+      // 道場の強化「ピッタリ回復」
+      if (kind === 'perfect' && this.bl('pheal')) this.p.hp = Math.min(this.p.maxHp, this.p.hp + 3 * this.bl('pheal'));
       // 演出
       const errTxt = fb ? errLabel(fb.err, kind) : null;
       const labels = { perfect: 'ピッタリ!!', just: '急所!', tip: '先端!', body: '腹打ち', miss: fb ? '届かない' : '空振り', shield: '', armor: '' };
-      if (labels[kind]) this.addPop(L, kind === 'miss' ? 30 : 58, labels[kind], 'q-' + (kind === 'shield' || kind === 'armor' ? 'body' : kind), errTxt);
+      if (oshii) this.addPop(L, 62, '惜しい!', 'q-oshii', errTxt);
+      else if (labels[kind]) this.addPop(L, kind === 'miss' ? 30 : 58, labels[kind], 'q-' + (kind === 'shield' || kind === 'armor' ? 'body' : kind), errTxt);
       const glx = this.landX(L);
       this.ghost = { x: L, L: sw.L, kind, t: this.realT, err: fb ? fb.err : null, lx: glx, ly: this.gnd(glx), off: sw.off || 0 };
       if (kind === 'perfect') {
@@ -749,7 +908,7 @@
         this.shake(10);
         this.fx.flash = 0.55;
         this.fx.flashColor = '#FFF6C9';
-        this.fx.stamp = { t: 0, life: 1.1, err: fb ? Math.abs(fb.err) : 0 };
+        this.fx.stamp = { t: 0, life: 1.1, err: fb ? Math.abs(fb.err) : 0, revenge: best && best.revenge && rv ? rv.err : null };
         this.addPart({ kind: 'ring', x: L, y: 0, life: 0.5, color: '#FF3B30', size: 40 });
         if (sw.L >= 200 && !sw.auto) st.perfectLong = true;
         if (sw.L <= 25 && !sw.auto) st.perfectShort = true;
@@ -774,6 +933,13 @@
         if (fb) this.hint('miss', `あと${Math.round(-fb.err)}cm 足りない！ もう少し伸ばしてみよう。床の前回の着地点が目安になる。`);
       }
       if (res.some((r) => r.e && r.e.def.fly) && kind === 'miss') this.hint('fly', '空中の敵は床の距離より長く！ ナナメの長さ＝√(横²＋高さ²)。');
+      // ベストショットの候補（リプレイ用）
+      if (!sw.auto && (kind === 'perfect' || kind === 'just') && best) {
+        const killed = res.some((r) => r.e && r.e.dead);
+        const bossKill = res.some((r) => r.e && r.e.def.boss && r.e.dead);
+        const score = (kind === 'perfect' ? 1000 : 400) - Math.abs(best.err) * 40 + (bossKill ? 400 : killed ? 60 : 0) + (best.revenge ? 300 : 0) + sw.L * 0.3 + (best.e.def.fly ? 80 : 0);
+        this.recMark(sw, { score, kind, err: best.err, L: sw.L, Leff: L, name: best.e.def.name, revenge: !!best.revenge, boss: bossKill, dmg: best.dmg || 0 });
+      }
       this.emit('swing', { kind, err: fb ? fb.err : null });
       return best;
     }
@@ -796,7 +962,155 @@
       if (!silent) { this.sfx('zoneEnd'); this.addPop(150, 150, 'ゾーン終了', 'q-body'); }
       this.emit('zone', false);
     }
-    addGauge(n) { this.gauge = Math.min(100, this.gauge + n * (this.zone > 0 ? 1.5 : 1)); }
+    // ---------- 無限道場：ラン限定の強化（3択） ----------
+    offerBoon() {
+      const opts = D.pickBoons(this.boons, this.rng, this.p.hp / this.p.maxHp);
+      if (!opts.length) { this.nextWave(); return; }
+      if (this.bot) { this.pickBoon(opts[Math.floor(this.rng() * opts.length)]); return; }
+      this.offer = { opts, wave: this.waveIdx + 1 };
+      this.choosing = true;
+      this.p.guard = false;
+      this.adjusting = false;
+      this.bufferedSwing = false;
+      this.hookable = null;
+      if (this.zone > 0) this.endZone(true);
+      this.sfx('boon');
+      this.emit('boon', this.offer);
+    }
+    pickBoon(id) {
+      const B = D.BOONS[id];
+      if (!B || (!this.offer && !this.bot)) return false;
+      this.boons[id] = (this.boons[id] || 0) + 1;
+      if (B.apply) B.apply(this);
+      this.offer = null;
+      this.choosing = false;
+      this.sfx('boonPick');
+      this.addPop(150, 200, B.name, 'q-just', B.max > 1 ? `Lv${this.boons[id]}` : null);
+      this.nextWave();
+      return true;
+    }
+
+    // ---------- 測定パズル ----------
+    checkPuzzle(dt) {
+      if (this.ended || this.swingsLeft > 0) { this.failT = 0; return; }
+      const p = this.p;
+      if (p.state !== 'idle' || this.pullFx || this.queue.length || !this.alive().length) { this.failT = 0; return; }
+      this.failT = (this.failT || 0) + dt;
+      if (this.failT < 0.5) return;
+      this.say('振り切った…！ 順番や長さを変えて、もう一度。', 3);
+      this.finish(false);
+    }
+
+    // ---------- 目測10本勝負 ----------
+    setupEye(seed) {
+      const r = seed != null ? U.mulberry32(seed) : Math.random;
+      const list = [];
+      let prev = 0;
+      for (let i = 0; i < EYE_N; i++) {
+        if (i >= 7) { list.push({ x: Math.round(40 + r() * 100), y: Math.round(45 + r() * 50), fly: true }); continue; }
+        let x = 0;
+        for (let k = 0; k < 8; k++) { x = Math.round(25 + r() * 170); if (Math.abs(x - prev) >= 18) break; }
+        prev = x;
+        list.push({ x });
+      }
+      this.eye = { i: 0, list, tLeft: EYE_TIME, gap: 0.6, total: 0, res: [], cur: null, done: 0 };
+      this.tape.standout = 999;
+      this.tape.maxLen = Math.max(this.tape.maxLen, 220);
+      this.mods = { ...this.mods, noRuler: true };
+    }
+    updateEye(dt, dtReal) {
+      const E = this.eye;
+      if (this.ended) return;
+      if (E.i >= EYE_N) {
+        E.done += dtReal;
+        if (E.done > 0.9 && this.p.state !== 'swing') this.finish(true);
+        return;
+      }
+      E.tLeft -= dtReal;
+      if (E.tLeft <= 0) {
+        E.tLeft = 0;
+        this.say('時間切れ！', 2);
+        this.finish(true);
+        return;
+      }
+      if (!E.cur || E.cur.dead) {
+        E.gap -= dtReal;
+        if (E.gap <= 0 && this.p.state !== 'swing') {
+          const tg = E.list[E.i];
+          E.cur = this.spawn(tg.fly ? 'matoFly' : 'mato', { x: tg.x, y: tg.y, still: true });
+          E.cur.n = E.i + 1;
+          this.sfx('tick10');
+        }
+      }
+    }
+    eyeScore(sw, fb, kind) {
+      const E = this.eye, tg = E.cur;
+      if (!tg || tg.dead) return null;
+      const g = this.geo(tg);
+      const err = sw.Leff - g.c;
+      const a = Math.abs(err);
+      const pts = a <= 1 ? 100 : Math.max(0, Math.round(100 - 7 * a));
+      E.total += pts;
+      E.res.push({ err, pts, d: g.c, fly: !!tg.def.fly });
+      E.i++;
+      this.score = E.total;
+      tg.dead = true;
+      tg.dying = 0.5;
+      E.gap = 0.5;
+      const style = a <= 1.5 ? 'q-perfect' : a <= 4 ? 'q-just' : a <= 10 ? 'q-tip' : 'q-body';
+      this.addPop(sw.Leff, 72, `+${pts}`, style, `正解 ${Math.round(g.c)}cm（${err >= 0 ? '+' : '−'}${a.toFixed(1)}）`);
+      if (a <= 1.5) {
+        this.sfx('perfect');
+        this.fx.stamp = { t: 0, life: 0.9, err: a };
+        this.hitstop(0.08);
+        this.vib(25);
+      } else this.sfx(a <= 4 ? 'just' : a <= 10 ? 'tip' : 'miss');
+      this.addPart({ kind: 'ring', x: g.c, y: tg.def.fly ? tg.y : 0, life: 0.5, color: a <= 4 ? '#FF3B30' : '#FFD21F', size: 22 });
+      this.emit('swing', { kind, err });
+      return null;
+    }
+
+    // ---------- ベストショットの記録（リプレイ・シェア画像用） ----------
+    recSnap() {
+      const p = this.p, sw = p.swing;
+      return {
+        t: this.realT,
+        p: { state: p.state, L: p.L, guard: p.guard, hurtT: p.hurtT, jgT: p.jgT, recT: p.recT, recMax: p.recMax, stun: p.stun, winT: p.winT,
+          swing: sw ? { L: sw.L, Leff: sw.Leff, ang: sw.ang, a0: sw.a0, aEnd: sw.aEnd, T: sw.T, t: sw.t, fold: sw.fold, off: sw.off } : null },
+        en: this.enemies.map((e) => ({ ...e })),
+        zo: this.zeroOff,
+        riseT: this.riseT,
+      };
+    }
+    recFrame() {
+      const R = this.rec;
+      const f = this.recSnap();
+      if (R.pending) {
+        f.parts = this.parts.map((q) => ({ ...q }));
+        f.pops = this.pops.map((q) => ({ ...q }));
+        f.stamp = this.fx.stamp ? { ...this.fx.stamp } : null;
+        R.pending.frames.push(f);
+        if (this.realT >= R.pending.until) this.recCommit();
+      } else {
+        R.buf.push(f);
+        while (R.buf.length && R.buf[0].t < this.realT - 1.6) R.buf.shift();
+      }
+    }
+    recMark(sw, info) {
+      const R = this.rec;
+      if (!R || R.pending || info.score <= R.best) return;
+      const from = (sw.rt0 != null ? sw.rt0 : this.realT - 0.5) - 0.3;
+      R.pending = { info, frames: R.buf.filter((f) => f.t >= from), impact: this.realT, until: this.realT + 1.1 };
+    }
+    recCommit() {
+      const R = this.rec;
+      if (!R || !R.pending) return;
+      if (R.pending.frames.length > 3) { R.best = R.pending.info.score; R.clip = R.pending; }
+      R.pending = null;
+      R.buf = [];
+    }
+
+    addGauge(n) { if (this.canSpecial()) this.gauge = Math.min(100, this.gauge + n * (this.zone > 0 ? 1.5 : 1) * (1 + this.bl('gauge') * 0.25)); }
 
     // ---------- プレイヤーへの攻撃 ----------
     playerHit(src, dmg, kind = 'melee') {
@@ -842,6 +1156,7 @@
     }
     takeDamage(d) {
       const p = this.p;
+      d = Math.round(d * (1 + this.bl('risk') * 0.3));
       p.hp = Math.max(0, p.hp - d);
       this.stats.dmgTaken += d;
       if (p.hp <= 0 && !this.ended) {
@@ -852,7 +1167,7 @@
 
     // ---------- 更新 ----------
     update(dtReal) {
-      if (this.paused) return;
+      if (this.paused || this.choosing) return;
       this.realT += dtReal;
       const fx = this.fx;
       fx.shake = Math.max(0, fx.shake - dtReal * 40);
@@ -879,7 +1194,7 @@
         this.focus = Math.max(0, this.focus - (dtReal * 0.42) / (this.perk.meisou ? 1.5 : 1));
       } else {
         this.focusOn = false;
-        this.focus = Math.min(1, this.focus + dtReal * (this.adjusting ? 0 : 0.28));
+        this.focus = Math.min(1, this.focus + dtReal * (this.adjusting ? 0 : 0.28) * (this.bl('focus') ? 2 : 1));
       }
       if (this.mode !== 'demo') MB.Audio.setFocus(this.focusOn);
       let scale = 1;
@@ -905,6 +1220,8 @@
           this.hint('wind', `風で先端が ${Math.abs(w.v)}cm ${w.v > 0 ? '遠く' : '手前'}に流される！ そのぶん長さを直そう。`);
         }
       }
+      if (this.revenge) { this.revenge.t -= dt; if (this.revenge.t <= 0) this.revenge = null; }
+      if (this.snapCd > 0) this.snapCd = Math.max(0, this.snapCd - dt);
       if (this.zeroT > 0) {
         this.zeroT -= dt;
         if (this.zeroT <= 0) { this.zeroOff = 0; this.sfx('zero', { rate: 0.8 }); this.addPop(0, 120, '0点 もどった', 'q-tip'); }
@@ -912,7 +1229,9 @@
 
       this.updatePlayer(dt, dtReal);
       if (this.bot) this.updateBot(dtReal);
-      this.updateWaves(edt);
+      if (this.mode === 'eye') this.updateEye(dt, dtReal);
+      else this.updateWaves(edt);
+      if (this.puzzle) this.checkPuzzle(dtReal);
       if (this.timeStop > 0) this.timeStop -= dt;
       else {
         for (const e of this.enemies) this.updateEnemy(e, edt);
@@ -926,6 +1245,7 @@
         if (this.scramble.t <= 0) this.scramble = { t: 2, off: Math.round(U.rnd(-40, 40) / 5) * 5, k: U.pick([0.8, 0.9, 1.1, 1.25]) };
       }
       if (this.ended) this.endT += dtReal;
+      if (this.rec) this.recFrame();
     }
     updatePlayer(dt) {
       const p = this.p;
@@ -935,6 +1255,14 @@
       if (this.hookable) {
         this.hookable.t -= dt;
         if (this.hookable.t <= 0 || this.hookable.e.dead || p.state === 'stun') this.dropHook();
+      }
+      if (this.snapFx) {
+        this.snapFx.t += dt;
+        if (this.snapFx.t >= this.snapFx.T) {
+          this.snapFx = null;
+          this.riseT = 0.14;
+          if (this.bufferedSwing && p.state === 'idle' && !p.guard) this.startSwing();
+        }
       }
       if (this.pullFx) {
         this.pullFx.t += dt;
@@ -998,6 +1326,12 @@
         if (this.waveGap < 0) this.waveGap = 1.1;
         this.waveGap -= dt;
         if (this.waveGap <= 0) {
+          // 無限道場：ウェーブを越えるたびに強化を3択
+          if (this.mode === 'endless' && this.waveIdx >= 0 && this.offerWave !== this.waveIdx) {
+            this.offerWave = this.waveIdx;
+            this.offerBoon();
+            return;
+          }
           this.nextWave();
           if (this.allWavesDone) this.finish(true);
         }
@@ -1037,11 +1371,11 @@
       }
       if (e.still) {
         // 今のメジャーではどうやっても届かない止まった敵は、少しすると歩いてくる（詰み防止）
-        if (this.geo(e).r0 > this.tape.maxLen - 2) {
+        if (this.geo(e).r0 > this.tape.maxLen - 2 && !this.puzzle && e.def.beh !== 'mato') {
           e.farT = (e.farT || 0) + dt;
           if (e.farT > 3) { e.still = false; e.state = 'walk'; }
         } else e.farT = 0;
-        if (e.def.fly) e.y = 60 + Math.sin(e.t * 2) * 3;
+        if (e.def.fly) e.y = this.puzzle || e.def.beh === 'mato' ? e.y0 : 60 + Math.sin(e.t * 2) * 3;
         this.clampEnemy(e);
         e.vx = 0;
         return;
@@ -1178,7 +1512,7 @@
     shake(n) { if (!MB.Save.data.settings.reduce) this.fx.shake = Math.max(this.fx.shake, n); }
     hitstop(s) { this.fx.hitstop = Math.max(this.fx.hitstop, s); }
     slowmo(scale, secs) { this.fx.slow = scale; this.fx.slowT = Math.max(this.fx.slowT, secs); }
-    addScore(n) { this.score += Math.round(n * (this.mods.glass ? 1.5 : 1) * (this.zone > 0 ? 2 : 1)); }
+    addScore(n) { if (this.mode !== 'eye') this.score += Math.round(n * (this.mods.glass ? 1.5 : 1) * (this.zone > 0 ? 2 : 1) * (1 + this.bl('risk') * 0.3)); }
 
     // ---------- 終了 ----------
     finish(win) {
@@ -1186,17 +1520,28 @@
       this.ended = true;
       this.p.guard = false;
       this.hookable = null;
+      this.revenge = null;
       if (this.zone > 0) this.endZone(true);
+      if (this.rec && this.rec.pending) this.recCommit();
       const st = this.stats;
       const time = Math.round(this.t);
+      let puzzle = null;
+      if (this.puzzle) {
+        const P = this.puzzle, used = st.swings;
+        // ★3：ぜんぶピッタリ（盾など、ピッタリでは始められない問題は「ピッタリ perf 回以上」）
+        const stars = [win, win && used <= P.best, win && used > 0 && st.perfect >= (P.perf || used)];
+        puzzle = { id: P.id, name: P.name, used, n: P.n, best: P.best, perf: P.perf || 0, stars, daily: !!P.daily };
+        this.score = stars.filter(Boolean).length * 1000 + (win ? (P.n - used) * 200 : 0) + st.perfect * 50;
+      }
+      if (this.mode === 'eye') this.score = this.eye.total;
       if (win) {
-        this.addScore(this.p.hp * 20 + Math.max(0, ((this.stage && this.stage.par) || 120) - time) * 10);
+        if (!this.puzzle && this.mode !== 'eye') this.addScore(this.p.hp * 20 + Math.max(0, ((this.stage && this.stage.par) || 120) - time) * 10);
         this.sfx('win');
         for (let i = 0; i < 60; i++) this.addPart({ kind: 'confetti', x: U.rnd(0, 300), y: U.rnd(150, 300), vx: U.rnd(-30, 30), vy: U.rnd(-20, 60), life: U.rnd(1.6, 3), color: U.pick(['#FFD21F', '#E8322B', '#35C4A8', '#4FB3E8', '#fff']), size: U.rnd(4, 8) });
       } else {
         this.sfx('lose');
       }
-      const errs = st.errs;
+      const errs = this.mode === 'eye' ? this.eye.res.map((x) => x.err) : st.errs;
       const n = errs.length;
       const avgErr = n ? errs.reduce((a, b) => a + Math.abs(b), 0) / n : null;
       const mean = n ? errs.reduce((a, b) => a + b, 0) / n : null;
@@ -1204,7 +1549,9 @@
       const r = {
         win, mode: this.mode, stageId: this.stage ? this.stage.id : null, tapeId: this.tapeId,
         score: this.score, time, stats: st, avgErr, meanErr: mean, sdErr: sd,
-        rank: n >= 3 ? D.rankOf(avgErr) : D.rankOf(null), wave: this.waveIdx + 1, mods: this.mods, perks: Object.keys(this.perk),
+        errs, rank: n >= 3 ? D.rankOf(avgErr) : D.rankOf(null), wave: this.waveIdx + 1, mods: this.mods, perks: Object.keys(this.perk),
+        boons: { ...this.boons }, puzzle, eye: this.mode === 'eye' ? { total: this.eye.total, res: this.eye.res.slice(), n: EYE_N } : null,
+        challenge: this.challenge, seed: this.cfg.seed, clip: this.rec && this.rec.clip ? this.rec.clip : null, fair: this.fair,
       };
       if (this.stage) r.missions = this.stage.missions.map((m) => ({ text: D.missionText(m), ok: win && D.missionOk(m, r) }));
       this.result = r;
@@ -1212,10 +1559,24 @@
     }
 
     // ---------- デモ用の自動プレイ ----------
+    botEye(dt) {
+      const tg = this.eye && this.eye.cur;
+      const p = this.p;
+      this.botCd = (this.botCd || 0);
+      if (!tg || tg.dead || p.state !== 'idle') return;
+      if (this.botAim == null) this.botAim = this.geo(tg).c + U.rnd(-5, 5);
+      const d = this.botAim - this.Lf;
+      if (Math.abs(d) > 0.6) this.adjust(Math.sign(d) * Math.min(Math.abs(d), 380 * dt));
+      else if (this.botCd <= 0) { this.startSwing(); this.botAim = null; this.botCd = 0.2; }
+    }
     updateBot(dt) {
       const p = this.p;
       this.botCd = (this.botCd || 0) - dt;
-      const threat = this.alive().find((e) => (e.state === 'windup' || e.state === 'fuse' || e.state === 'jawOpen') && e.x - e.w / 2 <= (e.def.reach || 0) + (e.state === 'jawOpen' ? e.def.clampReach : 6));
+      // ライバルは数字（マキのメジャーの長さ）を読んで、届くときだけガード
+      const threat = this.alive().find((e) => (e.def.beh === 'rival' ? ((e.state === 'windup' || e.state === 'strike') && e.rl >= e.x - e.w / 2 - 6) || e.state === 'yankWind' : (e.state === 'windup' || e.state === 'fuse' || e.state === 'jawOpen') && e.x - e.w / 2 <= (e.def.reach || 0) + (e.state === 'jawOpen' ? e.def.clampReach : 6)));
+      // バチン：目の前でためている敵はときどきはじく
+      if (threat && this.canSnap() && this.snapCd <= 0 && this.geo(threat).r0 < SNAP_R - 4 && threat.def.beh !== 'rival' && this.rng() < 0.3 && (p.state === 'idle' || p.state === 'recover') && !p.guard) { this.snap(); return; }
+      if (this.mode === 'eye') { this.botEye(dt); return; }
       const shot = this.projs.find((pj) => (pj.kind === 'beam' ? !pj.fired && pj.t > pj.warn - 0.3 : !pj.reflected && pj.x < 34));
       // フック：盾持ち・忍者・ネジ投げは引き寄せる。ほかはときどき
       const cap0 = Math.min(this.tape.maxLen, this.tape.standout);
@@ -1545,6 +1906,100 @@
         e.st += dt;
         if (e.st >= 1.2) { e.state = 'hold'; e.st = 0; e.hold = Math.max(70, e.hold - 14); }
       } else e.state = 'walk';
+    },
+    // 的（目測10本勝負）：動かない
+    mato() {},
+    // ライバル マキ：同じメジャー使い。頭の上の数字＝マキのメジャーの長さ
+    rival(e, dt) {
+      const d = e.def;
+      const ph2 = e.hp < e.maxHp * 0.5;
+      if (ph2 && e.phase === 1) {
+        e.phase = 2;
+        this.say('マキ「ここからが本番！ キミのメジャー、引っぱらせてもらう！」 ガードではじけ！', 4.5);
+        this.sfx('bossWarn');
+      }
+      const front = e.x - e.w / 2;
+      const need = front - 4; // ここまで伸ばせばキミに届く
+      const relax = (k) => { e.rl += (20 - e.rl) * Math.min(1, dt * k); };
+      switch (e.state) {
+        case 'walk': {
+          relax(6);
+          if (front < 60) e.home = Math.max(e.home, 150);
+          const dx = e.home - e.x;
+          e.x += Math.sign(dx) * Math.min(Math.abs(dx), this.spd(e) * dt);
+          e.timer -= dt;
+          if (Math.abs(dx) < 3 && e.timer <= 0) {
+            e.atkN = (e.atkN || 0) + 1;
+            if (ph2 && e.atkN % 3 === 0) { e.state = 'yankWind'; e.st = 0; this.sfx('windup'); break; }
+            // わざと足りない長さで振る（フェイント）こともある
+            const feint = this.rng() < (ph2 ? 0.5 : 0.4);
+            e.rTarget = U.clamp(Math.round(feint ? need - U.lerp(5, 22, this.rng()) : need + U.lerp(1, 12, this.rng())), 24, 260);
+            e.state = 'ready';
+            e.st = 0;
+            this.hint('rival', 'マキの頭の上の数字は、マキのメジャーの長さ。足元の目盛り（キミまでの距離）より短ければ届かない！ 届くならガード、届かないなら斬れ！');
+          }
+          break;
+        }
+        case 'ready': {
+          e.st += dt;
+          const prev = e.rl;
+          e.rl = 20 + (e.rTarget - 20) * U.easeOutCubic(Math.min(1, e.st / 0.7));
+          if (Math.floor(e.rl / 10) !== Math.floor(prev / 10)) this.sfx('tick', { rate: 0.7 });
+          if (e.st >= 0.95) { e.state = 'windup'; e.st = 0; this.sfx('windup'); }
+          break;
+        }
+        case 'windup':
+          e.st += dt;
+          if (e.st >= (ph2 ? 0.5 : 0.65)) { e.state = 'strike'; e.st = 0; this.sfx('swing', { rate: 0.9 }); }
+          break;
+        case 'strike':
+          e.st += dt;
+          if (e.st >= 0.16) {
+            if (e.rl >= front - 4) {
+              this.playerHit(e, d.atk);
+              e.state = 'cool';
+            } else {
+              this.sfx('miss');
+              this.addPop(Math.max(10, front - e.rl), 40, 'スカ！', 'q-miss', `マキ あと${Math.round(front - 4 - e.rl)}cm`);
+              e.state = 'open';
+              this.hint('rivalOpen', 'マキの攻撃が届かなかった！ 今がスキ。斬れ！');
+            }
+            e.st = 0;
+          }
+          break;
+        case 'open':
+          e.st += dt;
+          if (e.st >= (ph2 ? 1.1 : 1.5)) { e.state = 'cool'; e.st = 0; }
+          break;
+        case 'yankWind':
+          e.st += dt;
+          if (e.st >= 0.75) {
+            // キミのメジャーを引っかけて、長さを狂わせる
+            const pl = this.p;
+            if (pl.guard) { this.sfx('guard'); this.addPop(8, 70, 'はじいた！', 'q-just'); this.addGauge(8); }
+            else if (pl.state === 'idle' || pl.state === 'recover') {
+              const dl = Math.round((this.rng() < 0.5 ? -1 : 1) * U.lerp(14, 30, this.rng()));
+              this.setLength(U.clamp(this.Lf + dl, MIN_L, this.tape.maxLen));
+              this.sfx('pull');
+              this.shake(5);
+              this.addPop(8, 96, '引っぱられた！', 'q-miss', `メジャーが ${U.signed(dl)}cm`);
+            }
+            e.state = 'cool';
+            e.st = 0;
+          }
+          break;
+        case 'cool':
+          e.st += dt;
+          relax(6);
+          if (e.st >= d.cool) {
+            e.state = 'walk';
+            e.st = 0;
+            e.home = Math.round(U.lerp(115, 205, this.rng()));
+            e.timer = U.lerp(0.3, 1.0, this.rng());
+          }
+          break;
+        default: e.state = 'walk';
+      }
     },
     // ゼロテン大王：メジャーの「0」をずらす。体力が減ると風・無重力
     zeroking(e, dt) {

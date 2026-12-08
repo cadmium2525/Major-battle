@@ -21,7 +21,11 @@
     endlessBest: 0,
     endlessWave: 0,
     daily: { date: '', best: 0, streak: 0, last: '', plays: 0 },
-    total: { swings: 0, perfect: 0, just: 0, jg: 0, reflect: 0, buckle: 0, kills: 0, hook: 0, zone: 0, bestCombo: 0, perfectLong: false, perfectShort: false, noDamageClear: false, godEye: false, plays: 0 },
+    puzzle: { stars: {}, used: {} },  // 測定パズル：id → ★の数・最少の振り数
+    dpuzzle: { date: '', stars: 0, used: 0 }, // 今日の1問
+    eye: { best: 0, plays: 0, today: '', todayBest: 0 },
+    name: '',         // 挑戦状に入れる名前（なくてもよい）
+    total: { swings: 0, perfect: 0, just: 0, jg: 0, reflect: 0, buckle: 0, kills: 0, hook: 0, zone: 0, revenge: 0, snap: 0, chWin: 0, bestCombo: 0, perfectLong: false, perfectShort: false, noDamageClear: false, godEye: false, plays: 0 },
     settings: { se: 0.8, bgm: 0.55, vib: true, sens: 1, swingMode: 'tap', guide: false, lefty: false, reduce: false, focus: true, speed: 1 },
   });
   const S = { data: defaults(), ok: true };

@@ -35,6 +35,7 @@
     <button id="btnGuard" class="pad-btn guard" aria-label="ガード（K / 右クリック）"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><span>ガード</span></button>
     <button id="btnSwing" class="pad-btn swing" aria-label="斬る（スペース）"><svg viewBox="0 0 24 24"><path d="M4 20L18 6l2 2L6 22H4zM16 4l4 4 2-2-4-4z"/></svg><span>斬る</span></button>
     <button id="btnSpecial" class="pad-btn special" aria-label="必殺（E）" style="--g:0"><span class="sp-ring"></span><span class="sp-txt">必殺</span></button>
+    <button id="btnSnap" class="pad-btn snap" aria-label="バチン（Q）" style="--c:0"><span class="sp-ring"></span><span class="sp-txt">バチン</span></button>
   </div>
 
   <!-- タイトル -->
@@ -45,7 +46,14 @@
       <nav class="menu">
         <button class="btn primary big" data-go="stages">ストーリー</button>
         <button class="btn big" data-go="daily">今日の測定<small id="dailyBadge"></small></button>
-        <button class="btn" data-go="endless" id="btnEndless">無限道場</button>
+        <div class="menu-row">
+          <button class="btn" data-go="endless" id="btnEndless">無限道場</button>
+          <button class="btn" data-go="puzzle">測定パズル<small id="puzzleBadge"></small></button>
+        </div>
+        <div class="menu-row">
+          <button class="btn" data-go="eye">目測10本勝負</button>
+          <button class="btn" data-go="challenge">挑戦状</button>
+        </div>
         <div class="menu-row">
           <button class="btn" data-go="shop">メジャー</button>
           <button class="btn" data-go="book">図鑑・実績</button>
@@ -145,10 +153,58 @@
           <li><b>ゾーン</b>：ピッタリ3連続でゾーン突入。スコア2倍・敵がゆっくり。</li>
           <li><b>地形</b>：低い天井・風・スロープ・無重力では「目盛り」と「当たる長さ」がずれる。表示の数字を読んで補正しよう。</li>
           <li><b>強化と刻印</b>：ショップでメジャーを強化したり、刻印（特性）を装備できる。</li>
+          <li><b>リベンジ</b>：ピッタリまであと少しで外すと「惜しい！」。次の一振りでピッタリを出すと「リベンジ」で威力1.5倍。</li>
+          <li><b>バチン</b>：「バチン」ボタン（Qキー）でメジャーを一気に巻き戻し、目の前の敵をはじき飛ばす。メジャーは5cmに戻る。</li>
+          <li><b>ライバル</b>：マキの頭の上の数字は、マキのメジャーの長さ。キミまでの距離より短ければ届かない。届くならガード、届かないなら斬れ。</li>
           <li><b>クセ診断</b>：結果画面で「短めに振りがち」などの傾向がわかる。次の挑戦で何cm直せばいいかが見える。</li>
         </ul>
       </div>
-      <div class="keys card"><h3>キー操作</h3><p>↑↓ / W S / ホイール：長さ（Shiftで細かく）　スペース / J / クリック：斬る　K / 右クリック：ガード　当てた直後に↓：フック　E：必殺　F：倍速　P / Esc：一時停止</p></div>
+      <div class="keys card"><h3>キー操作</h3><p>↑↓ / W S / ホイール：長さ（Shiftで細かく）　スペース / J / クリック：斬る　K / 右クリック：ガード　当てた直後に↓：フック　Q：バチン　E：必殺　F：倍速　P / Esc：一時停止</p></div>
+    </div>
+  </section>
+
+  <!-- 測定パズル -->
+  <section id="scr-puzzle" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>測定パズル</h2><span class="coin" data-coins>0</span></header>
+    <div class="sheet">
+      <p class="world-sub">敵は動かない。決まった回数だけ振って、全部たおせ。体力は●（ピッタリ3・急所2・先端1）。強化・刻印なしの公平ルール。</p>
+      <button class="card daily-pz" id="btnDailyPuzzle"></button>
+      <div class="stage-list" id="puzzleList"></div>
+    </div>
+  </section>
+
+  <!-- 目測10本勝負 -->
+  <section id="scr-eye" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>目測10本勝負</h2><span class="coin" data-coins>0</span></header>
+    <div class="sheet narrow">
+      <div class="card eye-card">
+        <h3>床の目盛りなしで、距離を当てろ！</h3>
+        <ul>
+          <li>的までの距離ぶんメジャーを伸ばして振る。<b>ずれ 1cm 以内で100点</b>、1cm ごとに −7点。</li>
+          <li>全部で10本、<b>30秒</b>。8本目からは空中の風船（ナナメの長さ）。</li>
+          <li>敵は攻撃してこない。メジャーは折れない。</li>
+        </ul>
+        <div class="daily-stats"><div><b id="eyeBest">0</b><span>自己ベスト</span></div><div><b id="eyeToday">0</b><span>今日のベスト</span></div><div><b id="eyePlays">0</b><span>挑戦回数</span></div></div>
+      </div>
+      <button class="btn primary big wide" id="btnEye">スタート！</button>
+    </div>
+  </section>
+
+  <!-- 挑戦状 -->
+  <section id="scr-challenge" class="screen">
+    <header class="bar"><button class="back" data-back>‹ もどる</button><h2>挑戦状</h2><span></span></header>
+    <div class="sheet narrow">
+      <div class="card">
+        <h3 class="sec" style="margin-top:0">送る</h3>
+        <p style="margin:0">遊び終わった結果画面の「<b>挑戦状</b>」から、同じ敵・同じメジャー・同じ変化の勝負を友だちに送れます（ストーリー・今日の測定・パズル・目測）。サーバーなし・0円。</p>
+        <label class="row" style="margin:12px 0 0"><span>名前（挑戦状に入る）</span><input type="text" id="chName" maxlength="10" placeholder="なくてもOK" autocomplete="off"></label>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3 class="sec" style="margin-top:0">受ける</h3>
+        <p style="margin:0 0 8px">届いたリンクを開くと、自動でこの画面になります。コードだけ届いたときは、ここに貼りつけてください。</p>
+        <textarea id="chCode" rows="3" placeholder="挑戦状のリンクまたはコード"></textarea>
+        <button class="btn primary wide" id="btnChOpen" style="margin-top:8px">挑戦状をひらく</button>
+      </div>
     </div>
   </section>
 
@@ -177,6 +233,7 @@
       <div class="res-score"><span>SCORE</span><b id="resScore">0</b><em id="resNew" class="hidden">NEW RECORD</em></div>
       <div class="res-stars" id="resStars"></div>
       <ul class="res-missions" id="resMissions"></ul>
+      <div class="res-replay hidden" id="resReplay"><canvas id="replayCv"></canvas></div>
       <div class="res-grid">
         <div class="res-box"><h4>判定</h4><div id="resJudge"></div></div>
         <div class="res-box"><h4>クセ診断</h4><div class="hist" id="resHist"></div><p id="resBias" class="bias"></p></div>
@@ -187,9 +244,11 @@
         <button class="btn primary big" id="btnRetry">もう一回</button>
         <button class="btn" id="btnNext">次へ</button>
         <button class="btn" id="btnShare">結果をシェア</button>
+        <button class="btn" id="btnChallenge">挑戦状を送る</button>
+        <button class="btn" id="btnImage">画像で残す</button>
         <button class="btn ghost" id="btnToMenu">メニュー</button>
       </div>
-      <div class="share-box hidden" id="shareBox"><pre id="shareText"></pre><div class="share-btns"><button class="btn" id="btnCopy">コピー</button><a class="btn" id="shareX" target="_blank" rel="noopener">Xに投稿</a><a class="btn" id="shareLine" target="_blank" rel="noopener">LINEで送る</a></div></div>
+      <div class="share-box hidden" id="shareBox"><label class="row share-name hidden" id="shareNameRow"><span>名前</span><input type="text" id="shareName" maxlength="10" placeholder="なくてもOK" autocomplete="off"></label><pre id="shareText"></pre><div class="share-btns"><button class="btn" id="btnCopy">コピー</button><a class="btn" id="shareX" target="_blank" rel="noopener">Xに投稿</a><a class="btn" id="shareLine" target="_blank" rel="noopener">LINEで送る</a></div><button class="btn wide hidden" id="btnNativeShare" style="margin-top:8px">ほかのアプリで送る</button></div>
     </div>
   </section>
 
@@ -201,6 +260,37 @@
       <button class="btn wide" id="btnRestart">やり直す</button>
       <button class="btn wide" id="btnQuit">やめる</button>
       <p class="tip" id="pauseTip"></p>
+    </div>
+  </section>
+
+  <!-- 無限道場：強化を選ぶ -->
+  <section id="scr-boon" class="screen modal">
+    <div class="card boon">
+      <h2 id="boonTitle">WAVE クリア！</h2>
+      <p class="boon-sub">この道場の間だけ効く強化を、ひとつ選ぼう（1〜3キー）</p>
+      <div class="boon-list" id="boonList"></div>
+      <p class="boon-have" id="boonHave"></p>
+    </div>
+  </section>
+
+  <!-- 届いた挑戦状 -->
+  <section id="scr-chin" class="screen modal">
+    <div class="card pause chin">
+      <p class="chin-from" id="chinFrom"></p>
+      <h2>挑戦状が届いた！</h2>
+      <div class="chin-body" id="chinBody"></div>
+      <button class="btn primary big wide" id="btnChinGo">受けて立つ！</button>
+      <button class="btn wide" id="btnChinNo">やめておく</button>
+    </div>
+  </section>
+
+  <!-- シェア画像 -->
+  <section id="scr-img" class="screen modal">
+    <div class="card pause img-card">
+      <h2>シェア画像</h2>
+      <img id="shareImg" alt="ベストショットのシェア画像">
+      <p class="note" id="shareImgNote">画像を長押し（右クリック）で保存できます。</p>
+      <div class="res-btns"><a class="btn primary" id="btnImgSave" download="majorbattle.png">保存する</a><button class="btn" id="btnImgClose">とじる</button></div>
     </div>
   </section>
 

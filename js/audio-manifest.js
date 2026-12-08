@@ -381,6 +381,41 @@ MB.AUDIO_MANIFEST = {
    ],
    "gain": 0.5012,
    "dur": 2.167
+  },
+  "oshii": {
+   "files": [
+    "sfx/oshii.mp3"
+   ],
+   "gain": 0.3981,
+   "dur": 2.224
+  },
+  "revenge": {
+   "files": [
+    "sfx/revenge.mp3"
+   ],
+   "gain": 0.7943,
+   "dur": 3.421
+  },
+  "snap": {
+   "files": [
+    "sfx/snap.mp3"
+   ],
+   "gain": 0.631,
+   "dur": 1.322
+  },
+  "boon": {
+   "files": [
+    "sfx/boon.mp3"
+   ],
+   "gain": 0.5012,
+   "dur": 2.312
+  },
+  "boonPick": {
+   "files": [
+    "sfx/boonPick.mp3"
+   ],
+   "gain": 0.5012,
+   "dur": 1.066
   }
  },
  "bgm": {
@@ -446,6 +481,20 @@ MB.AUDIO_MANIFEST = {
    "loopEnd": 14.21429,
    "bpm": 140,
    "name": "ZONE！"
+  },
+  "puzzle": {
+   "file": "bgm/puzzle.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 46.21429,
+   "bpm": 84,
+   "name": "測定パズル"
+  },
+  "rival": {
+   "file": "bgm/rival.mp3",
+   "loopStart": 0.5,
+   "loopEnd": 27.92857,
+   "bpm": 140,
+   "name": "ライバル マキ"
   }
  }
 };

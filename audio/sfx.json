@@ -67,5 +67,11 @@
   "wind":       { "preset": "wind", "length": 1.1, "volume": -11 },
   "zero":       { "mix": [{ "preset": "glitch" }, { "preset": "scan", "at": 0.12, "gain": -4 }], "volume": -6 },
   "laser":      { "preset": "laser", "volume": -7 },
-  "upgrade":    { "mix": [{ "preset": "powerup" }, { "preset": "kiran", "at": 0.18, "gain": -5 }], "volume": -6 }
+  "upgrade":    { "mix": [{ "preset": "powerup" }, { "preset": "kiran", "at": 0.18, "gain": -5 }], "volume": -6 },
+
+  "oshii":      { "mix": [{ "preset": "doyon", "length": 0.45, "pitch": 3 }, { "preset": "tick", "at": 0.02, "gain": -6 }], "volume": -8 },
+  "revenge":    { "mix": [{ "preset": "gaan", "space": 0.3 }, { "preset": "risehit", "at": 0.03, "gain": -3 }, { "preset": "sparkle", "at": 0.12, "gain": -6 }], "volume": -2 },
+  "snap":       { "mix": [{ "preset": "taperewind", "length": 0.22, "pitch": 12, "space": 0 }, { "preset": "kaan", "length": 0.18, "pitch": -3, "at": 0.2, "space": 0.1 }, { "preset": "punch", "pitch": -4, "at": 0.21, "gain": -2 }], "volume": -4 },
+  "boon":       { "mix": [{ "preset": "jajan", "length": 0.7 }, { "preset": "sparkle", "at": 0.25, "gain": -6 }], "volume": -6 },
+  "boonPick":   { "mix": [{ "preset": "kettei" }, { "preset": "powerup", "at": 0.05, "gain": -4 }], "volume": -6 }
 }

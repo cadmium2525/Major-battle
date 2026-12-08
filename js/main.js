@@ -143,6 +143,7 @@
   document.getElementById('btnSpeed').addEventListener('click', cycleSpeed);
   MB.showSpeed = showSpeed;
   holdBtn(document.getElementById('btnSpecial'), () => { if (inBattle()) MB.battle.special(); });
+  holdBtn(document.getElementById('btnSnap'), () => { if (inBattle()) MB.battle.snap(); });
 
   // ---------- キーボード ----------
   const held = { up: 0, down: 0 };
@@ -155,8 +156,19 @@
     if (!playing) {
       if (k === 'Escape') {
         if (shown('scr-confirm')) document.getElementById('btnConfirmNo').click();
+        else if (shown('scr-chin')) document.getElementById('btnChinNo').click();
         else if (UI.cur && UI.cur !== 'title') UI.back();
-      }
+      } else if (k === 'Enter' && shown('scr-chin')) document.getElementById('btnChinGo').click();
+      return;
+    }
+    if (shown('scr-img')) {
+      if (k === 'Escape') document.getElementById('btnImgClose').click();
+      return;
+    }
+    // 無限道場：強化を選ぶ（1〜3）
+    if (b.choosing) {
+      const n = '123'.indexOf(k);
+      if (n >= 0 && b.offer && b.offer.opts[n]) { UI.pickBoon(b.offer.opts[n]); ev.preventDefault(); }
       return;
     }
     if (shown('scr-result')) {
@@ -192,6 +204,9 @@
         break;
       case 'e': case 'E':
         b.special();
+        break;
+      case 'q': case 'Q':
+        b.snap();
         break;
       case 'f': case 'F':
         cycleSpeed();
@@ -242,7 +257,8 @@
     try {
       if (b) {
         keyRepeat(dt, shiftDown);
-        b.update(b.mode === 'demo' ? dt : dt * (S.data.settings.speed || 1));
+        // 目測10本勝負は制限時間があるので倍速なし
+        b.update(b.mode === 'demo' || b.mode === 'eye' ? dt : dt * (S.data.settings.speed || 1));
       }
       MB.Draw.render(ctx, b);
       UI.tick();
@@ -263,6 +279,9 @@
     UI.startDemo();
     UI.show('title');
     requestAnimationFrame(frame);
+    // 挑戦状のリンク（#c=...）で開かれたとき
+    UI.checkHash();
+    window.addEventListener('hashchange', () => { const b = MB.battle; if (!b || b.mode === 'demo' || b.ended) UI.checkHash(); });
     // フォント読み込み後に背景キャッシュを作り直す
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize).catch(() => {});
     // PWA（ホーム画面に追加でオフライン動作）。使えない環境では何もしない
