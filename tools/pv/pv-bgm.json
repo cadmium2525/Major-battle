@@ -1,0 +1,402 @@
+{
+ "name": "メジャーバトル PV",
+ "bpm": 140,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 19,
+ "key": "D major",
+ "style": "rock",
+ "seed": 11,
+ "tail": 2.5,
+ "chords": [
+  [
+   0,
+   "D"
+  ],
+  [
+   4,
+   "C"
+  ],
+  [
+   8,
+   "G"
+  ],
+  [
+   12,
+   "D"
+  ],
+  [
+   20,
+   "C"
+  ],
+  [
+   24,
+   "G"
+  ],
+  [
+   28,
+   "D"
+  ],
+  [
+   32,
+   "Bm"
+  ],
+  [
+   36,
+   "G"
+  ],
+  [
+   40,
+   "A"
+  ],
+  [
+   48,
+   "Bm"
+  ],
+  [
+   52,
+   "G"
+  ],
+  [
+   56,
+   "A"
+  ],
+  [
+   64,
+   "G"
+  ],
+  [
+   68,
+   "A"
+  ],
+  [
+   72,
+   "D"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 16,
+   "name": "intro",
+   "label": "イントロ"
+  },
+  {
+   "at": 16,
+   "len": 16,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 32,
+   "len": 32,
+   "name": "B",
+   "label": "サビ"
+  },
+  {
+   "at": 64,
+   "len": 8,
+   "name": "outro",
+   "label": "アウトロ"
+  },
+  {
+   "at": 72,
+   "len": 4,
+   "name": "ending",
+   "label": "エンディング"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 1.2,
+   "decay": 2.2
+  }
+ },
+ "master": {
+  "loudness": -14,
+  "fadeOut": 2.5
+ },
+ "tracks": [
+  {
+   "id": "guitar",
+   "name": "ギター（重ね録り）",
+   "inst": "crunchgtr",
+   "volume": -5.5,
+   "sends": {
+    "reverb": 0.1
+   },
+   "double": true,
+   "strum": 0.006,
+   "clips": [
+    {
+     "at": 0,
+     "len": 16,
+     "gen": {
+      "type": "chords",
+      "style": "whole",
+      "vel": 0.63,
+      "voicing": "guitar",
+      "maxNotes": 5,
+      "seed": 11000
+     }
+    },
+    {
+     "at": 16,
+     "len": 16,
+     "gen": {
+      "type": "chords",
+      "style": "strum",
+      "vel": 0.7,
+      "seed": 11001
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "strum",
+      "vel": 0.7,
+      "seed": 11002
+     }
+    },
+    {
+     "at": 64,
+     "len": 8,
+     "gen": {
+      "type": "chords",
+      "style": "strum",
+      "vel": 0.63,
+      "seed": 11004
+     }
+    },
+    {
+     "at": 72,
+     "len": 4,
+     "notes": [
+      [
+       0,
+       "D3",
+       9.833333333333332,
+       0.7
+      ],
+      [
+       0.04,
+       "A3",
+       9.793333333333333,
+       0.7
+      ],
+      [
+       0.08,
+       "D4",
+       9.753333333333332,
+       0.7
+      ],
+      [
+       0.12,
+       "F#4",
+       9.713333333333333,
+       0.7
+      ],
+      [
+       0.16,
+       "A4",
+       9.673333333333332,
+       0.7
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "organ",
+   "name": "オルガン",
+   "inst": "organ",
+   "volume": -1.5,
+   "pan": 0.2,
+   "sends": {
+    "reverb": 0.15
+   },
+   "clips": [
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "register": 62,
+      "vel": 0.5,
+      "seed": 11012
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "リードギター",
+   "inst": "leadgtr",
+   "volume": -3,
+   "sends": {
+    "reverb": 0.12,
+    "delay": 0.1
+   },
+   "clips": [
+    {
+     "at": 16,
+     "len": 16,
+     "gen": {
+      "type": "melody",
+      "density": 0.48,
+      "lo": 62,
+      "hi": 82,
+      "scale": "penta",
+      "seed": 3974
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.63,
+      "lo": 62,
+      "hi": 82,
+      "scale": "penta",
+      "seed": 3211
+     }
+    },
+    {
+     "at": 64,
+     "len": 12,
+     "gen": {
+      "type": "melody",
+      "density": 0.48,
+      "lo": 62,
+      "hi": 82,
+      "scale": "penta",
+      "seed": 3974,
+      "end": "final"
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "ベース",
+   "inst": "rockbass",
+   "volume": -2.5,
+   "clips": [
+    {
+     "at": 16,
+     "len": 16,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 28,
+      "hi": 47,
+      "seed": 11031
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 28,
+      "hi": 47,
+      "seed": 11032
+     }
+    },
+    {
+     "at": 64,
+     "len": 8,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 28,
+      "hi": 47,
+      "seed": 11034
+     }
+    },
+    {
+     "at": 72,
+     "len": 4,
+     "notes": [
+      [
+       0,
+       "D2",
+       9.833333333333332,
+       0.8
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "ドラム",
+   "type": "drums",
+   "kit": "rock",
+   "volume": 1.5,
+   "sends": {
+    "reverb": 0.08
+   },
+   "clips": [
+    {
+     "at": 16,
+     "len": 16,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "rock",
+      "seed": 11041,
+      "intensity": 0.68,
+      "crash": true
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "rock",
+      "seed": 11042,
+      "intensity": 1,
+      "crash": true
+     }
+    },
+    {
+     "at": 64,
+     "len": 8,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "rock",
+      "seed": 11044,
+      "intensity": 0.48
+     }
+    },
+    {
+     "at": 72,
+     "len": 4,
+     "grid": {
+      "kick": "X",
+      "crash": "X"
+     }
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "rock",
+  "seed": 11,
+  "key": "D major",
+  "energy": 0.9,
+  "bpm": 140,
+  "structure": "IABBO"
+ }
+}

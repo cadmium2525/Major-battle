@@ -1,3 +1,5 @@
 node_modules/
 .DS_Store
 *.log
+# PV の書き出し先（動画は大きいのでコミットしない。tools/pv/make.sh で作り直せる）
+promo/
