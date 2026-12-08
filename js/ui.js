@@ -1104,6 +1104,22 @@
     $('#btnChallenge').onclick = () => { play('ui'); openShare('challenge'); };
     $('#btnImage').onclick = () => { play('ui'); openImage(); };
     $('#btnImgClose').onclick = () => { play('back'); modal('img', false); };
+    // claude.ai のアーティファクトの中では、ふつうのダウンロードリンクが使えないので、ビューアの保存機能を使う
+    let dl = null;
+    try {
+      if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => { dl = d; }).catch(() => {});
+    } catch (e) { /* noop */ }
+    $('#btnImgSave').onclick = (ev) => {
+      if (!dl) return;
+      ev.preventDefault();
+      const url = $('#shareImg').src;
+      const bin = atob(url.slice(url.indexOf(',') + 1));
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      dl.save({ filename: $('#btnImgSave').download || 'majorbattle.png', data: u8 })
+        .then(() => UI.toast('保存しました'))
+        .catch((e) => { if (!e || e.code !== 'declined') UI.toast('ここでは保存できません。画像を長押ししてください'); });
+    };
     $('#btnCopy').onclick = copyShare;
     $('#btnNativeShare').onclick = () => {
       const t = $('#shareText').textContent;
